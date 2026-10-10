@@ -89,15 +89,19 @@ function App() {
     setBusy(true);
     const { error: signOutError } = await supabase.auth.signOut();
     setBusy(false);
-    if (signOutError) {
+
+    // The app may retain a stale React session after Supabase has already
+    // lost its persisted session. Treat that case as already signed out.
+    if (signOutError && !/auth session missing/i.test(signOutError.message || '')) {
       setError(`Could not sign out: ${signOutError.message}`);
       return;
     }
+
     setSession(null);
     setRows([]);
     setLeaveRows([]);
     setPassword('');
-    setNotice('You have signed out successfully.');
+    setNotice(signOutError ? 'Your session had already expired. You are now signed out.' : 'You have signed out successfully.');
   }
 
   async function signIn(event) {
