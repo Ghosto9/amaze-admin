@@ -13,16 +13,18 @@ function time(value) {
   return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
 }
 
+function lunchMilliseconds(row, currentTime = new Date()) {
+  if (!row?.lunch_start) return 0;
+  const start = new Date(row.lunch_start).getTime();
+  const end = row.lunch_end ? new Date(row.lunch_end).getTime() : (row.clock_out ? new Date(row.clock_out).getTime() : currentTime.getTime());
+  return Math.max(0, end - start);
+}
+
 function workedMilliseconds(row, currentTime = new Date()) {
   if (!row) return 0;
   const start = new Date(row.clock_in).getTime();
   const end = row.clock_out ? new Date(row.clock_out).getTime() : currentTime.getTime();
-  let lunch = 0;
-  if (row.lunch_start) {
-    const lunchStart = new Date(row.lunch_start).getTime();
-    const lunchEnd = row.lunch_end ? new Date(row.lunch_end).getTime() : end;
-    lunch = Math.max(0, Math.min(end, lunchEnd) - Math.max(start, lunchStart));
-  }
+  const lunch = row.lunch_start ? Math.max(0, Math.min(end, new Date(row.lunch_end || end).getTime()) - Math.max(start, new Date(row.lunch_start).getTime())) : 0;
   return Math.max(0, end - start - lunch);
 }
 
@@ -164,7 +166,7 @@ function App() {
   const todaysCount = useMemo(() => rows.filter((row) => new Date(row.clock_in).toDateString() === now.toDateString()).length, [rows, now]);
 
   function exportCsv() {
-    const csv = [['Staff name', 'Clock in', 'Lunch start', 'Lunch end', 'Clock out', 'Total hours'], ...rows.map((row) => [row.staff_name, time(row.clock_in), time(row.lunch_start), time(row.lunch_end), time(row.clock_out), (workedMilliseconds(row, row.clock_out ? new Date(row.clock_out) : now) / 3600000).toFixed(2)])]
+    const csv = [['Staff name', 'Clock in', 'Lunch out', 'Lunch in', 'Clock out', 'Total attendance hours', 'Lunch duration hours', 'Net working hours'], ...rows.map((row) => [row.staff_name, time(row.clock_in), time(row.lunch_start), time(row.lunch_end), time(row.clock_out), ((row.clock_out ? new Date(row.clock_out) : now).getTime() - new Date(row.clock_in).getTime()) / 3600000, lunchMilliseconds(row, row.clock_out ? new Date(row.clock_out) : now) / 3600000, workedMilliseconds(row, row.clock_out ? new Date(row.clock_out) : now) / 3600000].map((value, index) => index >= 5 ? Number(value).toFixed(2) : value)])
       .map((line) => line.map(escapeCsv).join(',')).join('\r\n');
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
@@ -209,7 +211,7 @@ function App() {
           </tr>)}
         </tbody></table></div>
       </section>
-      <section className="table-card"><div className="table-heading"><div><h2>{isAdmin ? 'Recent team activity' : 'Recent shifts'}</h2><p>{isAdmin ? 'Latest clock-ins from your team' : 'Your latest clock-in and clock-out times'}</p></div><span className="record-count">{rows.length} records</span></div><div className="table-scroll"><table><thead><tr>{isAdmin && <th>STAFF MEMBER</th>}<th>DATE</th><th>CLOCK IN</th><th>LUNCH START</th><th>LUNCH END</th><th>CLOCK OUT</th><th>TOTAL HOURS</th><th>STATUS</th></tr></thead><tbody>{rows.length === 0 ? <tr><td className="empty" colSpan={isAdmin ? 8 : 7}>No attendance records yet.</td></tr> : rows.map((row) => <tr key={row.id}>{isAdmin && <td><span className="person"><span className="avatar tiny">{(row.staff_name || '?')[0].toUpperCase()}</span>{row.staff_name}</span></td>}<td>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(row.clock_in))}</td><td>{time(row.clock_in)}</td><td>{time(row.lunch_start)}</td><td>{time(row.lunch_end)}</td><td>{time(row.clock_out)}</td><td className="hours-cell">{durationLabel(workedMilliseconds(row, now))}</td><td><span className={`row-status ${row.clock_out ? 'complete' : 'working'}`}><span />{row.clock_out ? 'Complete' : row.lunch_start && !row.lunch_end ? 'On lunch' : 'Working'}</span></td></tr>)}</tbody></table></div></section>
+      <section className="table-card"><div className="table-heading"><div><h2>{isAdmin ? 'Recent team activity' : 'Recent shifts'}</h2><p>{isAdmin ? 'Latest clock-ins from your team' : 'Your latest clock-in and clock-out times'}</p></div><span className="record-count">{rows.length} records</span></div><div className="table-scroll"><table><thead><tr>{isAdmin && <th>STAFF MEMBER</th>}<th>DATE</th><th>CLOCK IN</th><th>LUNCH OUT</th><th>LUNCH IN</th><th>CLOCK OUT</th><th>TOTAL ATTENDANCE</th><th>LUNCH DURATION</th><th>NET WORKING HOURS</th><th>STATUS</th></tr></thead><tbody>{rows.length === 0 ? <tr><td className="empty" colSpan={isAdmin ? 10 : 9}>No attendance records yet.</td></tr> : rows.map((row) => <tr key={row.id}>{isAdmin && <td><span className="person"><span className="avatar tiny">{(row.staff_name || '?')[0].toUpperCase()}</span>{row.staff_name}</span></td>}<td>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(row.clock_in))}</td><td>{time(row.clock_in)}</td><td>{time(row.lunch_start)}</td><td>{time(row.lunch_end)}</td><td>{time(row.clock_out)}</td><td>{durationLabel(Math.max(0, (row.clock_out ? new Date(row.clock_out).getTime() : now.getTime()) - new Date(row.clock_in).getTime()))}</td><td>{row.lunch_start ? durationLabel(lunchMilliseconds(row, row.clock_out ? new Date(row.clock_out) : now)) : 'Not recorded'}</td><td className="hours-cell">{durationLabel(workedMilliseconds(row, now))}</td><td><span className={`row-status ${row.clock_out ? 'complete' : 'working'}`}><span />{row.clock_out ? 'Complete' : row.lunch_start && !row.lunch_end ? 'On lunch' : 'Working'}</span></td></tr>)}</tbody></table></div></section>
       <p className="privacy-note">Times are saved in your team attendance log.</p>
     </section>
   </main>;
