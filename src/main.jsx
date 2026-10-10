@@ -10,7 +10,29 @@ const supabase = url && key ? createClient(url, key) : null;
 
 function time(value) {
   if (!value) return '—';
-  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }).format(new Date(value));
+}
+
+function timeOnly(value) {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }).format(value);
+}
+
+function lunchMilliseconds
 }
 
 function lunchMilliseconds(row, currentTime = new Date()) {
@@ -29,8 +51,14 @@ function workedMilliseconds(row, currentTime = new Date()) {
 }
 
 function durationLabel(milliseconds) {
-  const minutes = Math.floor(milliseconds / 60000);
-  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+  const totalSeconds = Math.max(0, Math.floor(milliseconds / 1000));
+  const hours = String(Math.floor(totalSeconds / 3600)).padStart(2, '0');
+  const minutes = String(Math.floor((totalSeconds % 3600) / 60)).padStart(2, '0');
+  const seconds = String(totalSeconds % 60).padStart(2, '0');
+  return `${hours}:${minutes}:${seconds}`;
+}
+
+function escapeCsv
 }
 
 function escapeCsv(value) {
@@ -198,14 +226,14 @@ function App() {
           time(row.lunch_start),
           time(row.lunch_end),
           time(row.clock_out),
-          (totalMs / 3600000).toFixed(2),
-          (lunchMilliseconds(row, end) / 3600000).toFixed(2),
-          (workedMilliseconds(row, end) / 3600000).toFixed(2),
+          durationLabel(totalMs),
+          durationLabel(lunchMilliseconds(row, end)),
+          durationLabel(workedMilliseconds(row, end)),
         ];
       }),
-    ].map((line) => line.map(escapeCsv).join(',')).join('\\r\\n');
+    ].map((line) => line.map(escapeCsv).join(',')).join('\r\n');
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob(['\\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+    link.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' });
     link.download = `attendance-${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
     URL.revokeObjectURL(link.href);
@@ -228,7 +256,7 @@ function App() {
     <section className="content">
       <div className="page-heading"><div><p className="eyebrow">{new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).format(now)}</p><h1>{isAdmin ? 'Team attendance' : 'Your attendance'}</h1><p className="subhead">Keep your workday on record.</p></div>{isAdmin && <button className="secondary" onClick={exportCsv}><ArrowDownToLine size={17} /> Export Excel CSV</button>}</div>
       {error && <p className="message error">{error}</p>}{notice && <p className="message success">{notice}</p>}
-      <section className="hero-card"><div><span className="status-pill"><span className="status-dot" />{ownActiveRow?.lunch_start && !ownActiveRow.lunch_end ? 'On lunch break' : ownActive ? 'Currently clocked in' : 'Not clocked in'}</span><p className="live-time">{new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(now)}</p><p className="subhead">{ownActive ? `Net work time today: ${durationLabel(workedMilliseconds(ownActiveRow, now))}` : 'Ready to start your shift?'}</p></div><div className="clock-actions">{ownActive ? <>{ownActiveRow?.lunch_start && !ownActiveRow.lunch_end ? <button className="secondary clock-button" disabled={busy} onClick={endLunch}>End lunch</button> : <>{!ownActiveRow?.lunch_start && <button className="secondary clock-button" disabled={busy} onClick={startLunch}>Start lunch</button>}<button className="primary clock-button" disabled={busy} onClick={clockOut}>Clock out <LogOut size={18} /></button></>}</> : <button className="primary clock-button" disabled={busy} onClick={clockIn}>Clock in <Clock3 size={18} /></button>}</div></section>
+      <section className="hero-card"><div><span className="status-pill"><span className="status-dot" />{ownActiveRow?.lunch_start && !ownActiveRow.lunch_end ? 'On lunch break' : ownActive ? 'Currently clocked in' : 'Not clocked in'}</span><p className="live-time">{timeOnly(now)}</p><p className="subhead">{ownActive ? `Net work time today: ${durationLabel(workedMilliseconds(ownActiveRow, now))}` : 'Ready to start your shift?'}</p></div><div className="clock-actions">{ownActive ? <>{ownActiveRow?.lunch_start && !ownActiveRow.lunch_end ? <button className="secondary clock-button" disabled={busy} onClick={endLunch}>End lunch</button> : <>{!ownActiveRow?.lunch_start && <button className="secondary clock-button" disabled={busy} onClick={startLunch}>Start lunch</button>}<button className="primary clock-button" disabled={busy} onClick={clockOut}>Clock out <LogOut size={18} /></button></>}</> : <button className="primary clock-button" disabled={busy} onClick={clockIn}>Clock in <Clock3 size={18} /></button>}</div></section>
       <div className="stats"><article className="stat-card"><span className="stat-icon"><UsersRound size={18} /></span><div><p className="stat-value">{todaysCount}</p><p className="stat-label">{isAdmin ? 'Team clock-ins today' : 'Clock-ins today'}</p></div></article><article className="stat-card"><span className="stat-icon"><Clock3 size={18} /></span><div><p className="stat-value">{rows.filter((row) => row.user_id === session.user.id).length}</p><p className="stat-label">Your recorded shifts</p></div></article></div>
       <section className="leave-card">
         <div className="table-heading leave-heading"><div><h2><CalendarDays size={17} /> Leave requests</h2><p>{isAdmin ? 'Review time-off requests from your team' : 'Request planned or emergency time off'}</p></div><span className="record-count">{leaveRows.filter((item) => item.status === 'pending').length} pending</span></div>
