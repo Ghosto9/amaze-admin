@@ -5,8 +5,13 @@ create table if not exists public.attendance (
   staff_name text not null,
   clock_in timestamptz not null default now(),
   clock_out timestamptz,
+  lunch_start timestamptz,
+  lunch_end timestamptz,
   created_at timestamptz not null default now()
 );
+
+alter table public.attendance add column if not exists lunch_start timestamptz;
+alter table public.attendance add column if not exists lunch_end timestamptz;
 
 create index if not exists attendance_user_clock_in_idx on public.attendance (user_id, clock_in desc);
 alter table public.attendance enable row level security;
