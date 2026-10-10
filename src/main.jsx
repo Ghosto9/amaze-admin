@@ -13,6 +13,24 @@ function time(value) {
   return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
 }
 
+function workedMilliseconds(row, currentTime = new Date()) {
+  if (!row) return 0;
+  const start = new Date(row.clock_in).getTime();
+  const end = row.clock_out ? new Date(row.clock_out).getTime() : currentTime.getTime();
+  let lunch = 0;
+  if (row.lunch_start) {
+    const lunchStart = new Date(row.lunch_start).getTime();
+    const lunchEnd = row.lunch_end ? new Date(row.lunch_end).getTime() : end;
+    lunch = Math.max(0, Math.min(end, lunchEnd) - Math.max(start, lunchStart));
+  }
+  return Math.max(0, end - start - lunch);
+}
+
+function durationLabel(milliseconds) {
+  const minutes = Math.floor(milliseconds / 60000);
+  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+}
+
 function escapeCsv(value) {
   const text = String(value ?? '');
   return `"${text.replaceAll('"', '""')}"`;
@@ -82,11 +100,32 @@ function App() {
   async function clockOut() {
     const active = rows.find((row) => row.user_id === session.user.id && !row.clock_out);
     if (!active) return;
+    if (active.lunch_start && !active.lunch_end) { setNotice('End your lunch break before clocking out.'); return; }
     setError(''); setBusy(true);
     const { error: actionError } = await supabase.from('attendance').update({ clock_out: new Date().toISOString() }).eq('id', active.id);
     setBusy(false);
     if (actionError) setError(actionError.message);
     else { setNotice('You are clocked out.'); await loadRows(); }
+  }
+
+  async function startLunch() {
+    const active = rows.find((row) => row.user_id === session.user.id && !row.clock_out);
+    if (!active || active.lunch_start) return;
+    setError(''); setNotice(''); setBusy(true);
+    const { error: actionError } = await supabase.from('attendance').update({ lunch_start: new Date().toISOString() }).eq('id', active.id).is('lunch_start', null);
+    setBusy(false);
+    if (actionError) setError(actionError.message);
+    else { setNotice('Lunch break started.'); await loadRows(); }
+  }
+
+  async function endLunch() {
+    const active = rows.find((row) => row.user_id === session.user.id && !row.clock_out);
+    if (!active?.lunch_start || active.lunch_end) return;
+    setError(''); setNotice(''); setBusy(true);
+    const { error: actionError } = await supabase.from('attendance').update({ lunch_end: new Date().toISOString() }).eq('id', active.id).is('lunch_end', null);
+    setBusy(false);
+    if (actionError) setError(actionError.message);
+    else { setNotice('Lunch break ended.'); await loadRows(); }
   }
 
   async function submitLeave(event) {
@@ -121,10 +160,11 @@ function App() {
   }
 
   const ownActive = rows.some((row) => row.user_id === session?.user?.id && !row.clock_out);
+  const ownActiveRow = rows.find((row) => row.user_id === session?.user?.id && !row.clock_out);
   const todaysCount = useMemo(() => rows.filter((row) => new Date(row.clock_in).toDateString() === now.toDateString()).length, [rows, now]);
 
   function exportCsv() {
-    const csv = [['Staff name', 'Clock in', 'Clock out'], ...rows.map((row) => [row.staff_name, time(row.clock_in), time(row.clock_out)])]
+    const csv = [['Staff name', 'Clock in', 'Lunch start', 'Lunch end', 'Clock out', 'Total hours'], ...rows.map((row) => [row.staff_name, time(row.clock_in), time(row.lunch_start), time(row.lunch_end), time(row.clock_out), (workedMilliseconds(row, row.clock_out ? new Date(row.clock_out) : now) / 3600000).toFixed(2)])]
       .map((line) => line.map(escapeCsv).join(',')).join('\r\n');
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
@@ -149,7 +189,7 @@ function App() {
     <section className="content">
       <div className="page-heading"><div><p className="eyebrow">{new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).format(now)}</p><h1>{isAdmin ? 'Team attendance' : 'Your attendance'}</h1><p className="subhead">Keep your workday on record.</p></div>{isAdmin && <button className="secondary" onClick={exportCsv}><ArrowDownToLine size={17} /> Export Excel CSV</button>}</div>
       {error && <p className="message error">{error}</p>}{notice && <p className="message success">{notice}</p>}
-      <section className="hero-card"><div><span className="status-pill"><span className="status-dot" />{ownActive ? 'Currently clocked in' : 'Not clocked in'}</span><p className="live-time">{new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(now)}</p><p className="subhead">{ownActive ? 'Your shift is in progress.' : 'Ready to start your shift?'}</p></div><div className="clock-actions">{ownActive ? <button className="primary clock-button" disabled={busy} onClick={clockOut}>Clock out <LogOut size={18} /></button> : <button className="primary clock-button" disabled={busy} onClick={clockIn}>Clock in <Clock3 size={18} /></button>}</div></section>
+      <section className="hero-card"><div><span className="status-pill"><span className="status-dot" />{ownActiveRow?.lunch_start && !ownActiveRow.lunch_end ? 'On lunch break' : ownActive ? 'Currently clocked in' : 'Not clocked in'}</span><p className="live-time">{new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(now)}</p><p className="subhead">{ownActive ? `Net work time today: ${durationLabel(workedMilliseconds(ownActiveRow, now))}` : 'Ready to start your shift?'}</p></div><div className="clock-actions">{ownActive ? <>{ownActiveRow?.lunch_start && !ownActiveRow.lunch_end ? <button className="secondary clock-button" disabled={busy} onClick={endLunch}>End lunch</button> : <>{!ownActiveRow?.lunch_start && <button className="secondary clock-button" disabled={busy} onClick={startLunch}>Start lunch</button>}<button className="primary clock-button" disabled={busy} onClick={clockOut}>Clock out <LogOut size={18} /></button></>}</> : <button className="primary clock-button" disabled={busy} onClick={clockIn}>Clock in <Clock3 size={18} /></button>}</div></section>
       <div className="stats"><article className="stat-card"><span className="stat-icon"><UsersRound size={18} /></span><div><p className="stat-value">{todaysCount}</p><p className="stat-label">{isAdmin ? 'Team clock-ins today' : 'Clock-ins today'}</p></div></article><article className="stat-card"><span className="stat-icon"><Clock3 size={18} /></span><div><p className="stat-value">{rows.filter((row) => row.user_id === session.user.id).length}</p><p className="stat-label">Your recorded shifts</p></div></article></div>
       <section className="leave-card">
         <div className="table-heading leave-heading"><div><h2><CalendarDays size={17} /> Leave requests</h2><p>{isAdmin ? 'Review time-off requests from your team' : 'Request planned or emergency time off'}</p></div><span className="record-count">{leaveRows.filter((item) => item.status === 'pending').length} pending</span></div>
@@ -169,7 +209,7 @@ function App() {
           </tr>)}
         </tbody></table></div>
       </section>
-      <section className="table-card"><div className="table-heading"><div><h2>{isAdmin ? 'Recent team activity' : 'Recent shifts'}</h2><p>{isAdmin ? 'Latest clock-ins from your team' : 'Your latest clock-in and clock-out times'}</p></div><span className="record-count">{rows.length} records</span></div><div className="table-scroll"><table><thead><tr>{isAdmin && <th>STAFF MEMBER</th>}<th>DATE</th><th>CLOCK IN</th><th>CLOCK OUT</th><th>STATUS</th></tr></thead><tbody>{rows.length === 0 ? <tr><td className="empty" colSpan={isAdmin ? 5 : 4}>No attendance records yet.</td></tr> : rows.map((row) => <tr key={row.id}>{isAdmin && <td><span className="person"><span className="avatar tiny">{(row.staff_name || '?')[0].toUpperCase()}</span>{row.staff_name}</span></td>}<td>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(row.clock_in))}</td><td>{time(row.clock_in)}</td><td>{time(row.clock_out)}</td><td><span className={`row-status ${row.clock_out ? 'complete' : 'working'}`}><span />{row.clock_out ? 'Complete' : 'Working'}</span></td></tr>)}</tbody></table></div></section>
+      <section className="table-card"><div className="table-heading"><div><h2>{isAdmin ? 'Recent team activity' : 'Recent shifts'}</h2><p>{isAdmin ? 'Latest clock-ins from your team' : 'Your latest clock-in and clock-out times'}</p></div><span className="record-count">{rows.length} records</span></div><div className="table-scroll"><table><thead><tr>{isAdmin && <th>STAFF MEMBER</th>}<th>DATE</th><th>CLOCK IN</th><th>LUNCH START</th><th>LUNCH END</th><th>CLOCK OUT</th><th>TOTAL HOURS</th><th>STATUS</th></tr></thead><tbody>{rows.length === 0 ? <tr><td className="empty" colSpan={isAdmin ? 8 : 7}>No attendance records yet.</td></tr> : rows.map((row) => <tr key={row.id}>{isAdmin && <td><span className="person"><span className="avatar tiny">{(row.staff_name || '?')[0].toUpperCase()}</span>{row.staff_name}</span></td>}<td>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(row.clock_in))}</td><td>{time(row.clock_in)}</td><td>{time(row.lunch_start)}</td><td>{time(row.lunch_end)}</td><td>{time(row.clock_out)}</td><td className="hours-cell">{durationLabel(workedMilliseconds(row, now))}</td><td><span className={`row-status ${row.clock_out ? 'complete' : 'working'}`}><span />{row.clock_out ? 'Complete' : row.lunch_start && !row.lunch_end ? 'On lunch' : 'Working'}</span></td></tr>)}</tbody></table></div></section>
       <p className="privacy-note">Times are saved in your team attendance log.</p>
     </section>
   </main>;
