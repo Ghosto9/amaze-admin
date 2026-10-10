@@ -5,3 +5,11 @@
 
 .clock-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}.clock-actions .secondary{min-width:130px;justify-content:center}.hours-cell{font-weight:700;color:#34414d}.row-status.working{white-space:nowrap}@media(max-width:600px){.clock-actions{width:100%;justify-content:flex-start}.clock-actions button{flex:1}.clock-actions .secondary{min-width:0}}
 
+
+
+/* Attendance duration breakdown */
+.attendance-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 24px}
+.attendance-summary .summary-item{background:#fff;border:1px solid #e8ecef;border-radius:12px;padding:16px}
+.attendance-summary .summary-label{font-size:11px;color:#818b96;margin:0 0 7px}
+.attendance-summary .summary-value{font:700 19px Manrope,sans-serif;color:#34414d;margin:0}
+@media(max-width:600px){.attendance-summary{grid-template-columns:1fr}.attendance-summary .summary-item{padding:13px}}
