@@ -32,7 +32,7 @@ function timeOnly(value) {
   }).format(value);
 }
 
-function lunchMilliseconds
+function lunchMilliseconds(row, currentTime = new Date()) {
 }
 
 function lunchMilliseconds(row, currentTime = new Date()) {
