@@ -83,6 +83,23 @@ function App() {
 
   useEffect(() => { loadRows(); loadLeaveRows(); }, [session, isAdmin]);
 
+  async function signOut() {
+    setError('');
+    setNotice('');
+    setBusy(true);
+    const { error: signOutError } = await supabase.auth.signOut();
+    setBusy(false);
+    if (signOutError) {
+      setError(`Could not sign out: ${signOutError.message}`);
+      return;
+    }
+    setSession(null);
+    setRows([]);
+    setLeaveRows([]);
+    setPassword('');
+    setNotice('You have signed out successfully.');
+  }
+
   async function signIn(event) {
     event.preventDefault(); setError(''); setBusy(true);
     const { error: signInError } = await supabase.auth.signInWithPassword({ email: name.trim(), password });
@@ -203,7 +220,7 @@ function App() {
   </section><p className="copyright">Simple attendance for your team</p></main>;
 
   return <main className="app-shell">
-    <header className="topbar"><a className="wordmark" href="#"><span className="brand-mark small"><Clock3 /></span> <span>Attendance</span></a><div className="user-menu"><span className="avatar">{(session.user.user_metadata?.full_name || session.user.email || 'S')[0].toUpperCase()}</span><span className="user-email">{session.user.user_metadata?.full_name || session.user.email}</span><button className="icon-button" onClick={() => supabase.auth.signOut()} aria-label="Sign out" title="Sign out"><LogOut size={18} /></button></div></header>
+    <header className="topbar"><a className="wordmark" href="#"><span className="brand-mark small"><Clock3 /></span> <span>Attendance</span></a><div className="user-menu"><span className="avatar">{(session.user.user_metadata?.full_name || session.user.email || 'S')[0].toUpperCase()}</span><span className="user-email">{session.user.user_metadata?.full_name || session.user.email}</span><button type="button" className="icon-button" onClick={signOut} disabled={busy} aria-label="Sign out" title="Sign out">{busy ? <span aria-hidden="true">…</span> : <LogOut size={18} />}</button></div></header>
     <section className="content">
       <div className="page-heading"><div><p className="eyebrow">{new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).format(now)}</p><h1>{isAdmin ? 'Team attendance' : 'Your attendance'}</h1><p className="subhead">Keep your workday on record.</p></div>{isAdmin && <button className="secondary" onClick={exportCsv}><ArrowDownToLine size={17} /> Export Excel CSV</button>}</div>
       {error && <p className="message error">{error}</p>}{notice && <p className="message success">{notice}</p>}
