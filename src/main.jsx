@@ -113,7 +113,7 @@ function App() {
 
   async function clockIn() {
     setError(''); setBusy(true);
-    const staffName = session.user.user_metadata?.full_name || session.user.email;
+    const staffName = session.user.user_metadata?.full_name?.trim() || session.user.app_metadata?.full_name?.trim() || (session.user.email?.toLowerCase() === 'amazejobsinfo@gmail.com' ? 'Dr. Bharathi' : session.user.email);
     const { error: actionError } = await supabase.from('attendance').insert({ user_id: session.user.id, staff_name: staffName });
     setBusy(false);
     if (actionError) setError(actionError.message);
@@ -154,7 +154,7 @@ function App() {
   async function submitLeave(event) {
     event.preventDefault();
     setError(''); setNotice(''); setBusy(true);
-    const staffName = session.user.user_metadata?.full_name || session.user.email;
+    const staffName = session.user.user_metadata?.full_name?.trim() || session.user.app_metadata?.full_name?.trim() || (session.user.email?.toLowerCase() === 'amazejobsinfo@gmail.com' ? 'Dr. Bharathi' : session.user.email);
     const { error: actionError } = await supabase.from('leave_requests').insert({
       user_id: session.user.id,
       staff_name: staffName,
