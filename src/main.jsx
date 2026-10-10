@@ -166,12 +166,28 @@ function App() {
   const todaysCount = useMemo(() => rows.filter((row) => new Date(row.clock_in).toDateString() === now.toDateString()).length, [rows, now]);
 
   function exportCsv() {
-    const csv = [['Staff name', 'Clock in', 'Lunch out', 'Lunch in', 'Clock out', 'Total attendance hours', 'Lunch duration hours', 'Net working hours'], ...rows.map((row) => [row.staff_name, time(row.clock_in), time(row.lunch_start), time(row.lunch_end), time(row.clock_out), ((row.clock_out ? new Date(row.clock_out) : now).getTime() - new Date(row.clock_in).getTime()) / 3600000, lunchMilliseconds(row, row.clock_out ? new Date(row.clock_out) : now) / 3600000, workedMilliseconds(row, row.clock_out ? new Date(row.clock_out) : now) / 3600000].map((value, index) => index >= 5 ? Number(value).toFixed(2) : value)])
-      .map((line) => line.map(escapeCsv).join(',')).join('\r\n');
+    const csv = [
+      ['Staff name', 'Clock in', 'Lunch out', 'Lunch in', 'Clock out', 'Total attendance hours', 'Lunch duration hours', 'Net working hours'],
+      ...rows.map((row) => {
+        const end = row.clock_out ? new Date(row.clock_out) : now;
+        const totalMs = Math.max(0, end.getTime() - new Date(row.clock_in).getTime());
+        return [
+          row.staff_name,
+          time(row.clock_in),
+          time(row.lunch_start),
+          time(row.lunch_end),
+          time(row.clock_out),
+          (totalMs / 3600000).toFixed(2),
+          (lunchMilliseconds(row, end) / 3600000).toFixed(2),
+          (workedMilliseconds(row, end) / 3600000).toFixed(2),
+        ];
+      }),
+    ].map((line) => line.map(escapeCsv).join(',')).join('\\r\\n');
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+    link.href = URL.createObjectURL(new Blob(['\\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
     link.download = `attendance-${new Date().toISOString().slice(0, 10)}.csv`;
-    link.click(); URL.revokeObjectURL(link.href);
+    link.click();
+    URL.revokeObjectURL(link.href);
   }
 
   if (!supabase) return <main className="setup"><div className="brand-mark"><Clock3 /></div><h1>One place to clock in.</h1><p>Add your Supabase project URL and publishable key to <code>.env</code>, then start the app. Setup steps are in the README.</p></main>;
