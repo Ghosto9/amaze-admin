@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createClient } from '@supabase/supabase-js';
-import { ArrowDownToLine, Clock3, LogOut, UsersRound } from 'lucide-react';
+import { ArrowDownToLine, CalendarDays, Check, Clock3, LogOut, UsersRound, X } from 'lucide-react';
 import './style.css';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
@@ -23,6 +23,11 @@ function App() {
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [rows, setRows] = useState([]);
+  const [leaveRows, setLeaveRows] = useState([]);
+  const [leaveType, setLeaveType] = useState('annual');
+  const [leaveStart, setLeaveStart] = useState('');
+  const [leaveEnd, setLeaveEnd] = useState('');
+  const [leaveReason, setLeaveReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -49,7 +54,14 @@ function App() {
     else setRows(data ?? []);
   }
 
-  useEffect(() => { loadRows(); }, [session, isAdmin]);
+  async function loadLeaveRows() {
+    if (!supabase || !session) return;
+    const { data, error: loadError } = await supabase.from('leave_requests').select('*').order('created_at', { ascending: false }).limit(300);
+    if (loadError) setError(loadError.message);
+    else setLeaveRows(data ?? []);
+  }
+
+  useEffect(() => { loadRows(); loadLeaveRows(); }, [session, isAdmin]);
 
   async function signIn(event) {
     event.preventDefault(); setError(''); setBusy(true);
@@ -75,6 +87,37 @@ function App() {
     setBusy(false);
     if (actionError) setError(actionError.message);
     else { setNotice('You are clocked out.'); await loadRows(); }
+  }
+
+  async function submitLeave(event) {
+    event.preventDefault();
+    setError(''); setNotice(''); setBusy(true);
+    const staffName = session.user.user_metadata?.full_name || session.user.email;
+    const { error: actionError } = await supabase.from('leave_requests').insert({
+      user_id: session.user.id,
+      staff_name: staffName,
+      leave_type: leaveType,
+      start_date: leaveStart,
+      end_date: leaveEnd,
+      reason: leaveReason.trim() || null,
+    });
+    setBusy(false);
+    if (actionError) setError(actionError.message);
+    else {
+      setNotice('Leave request sent to your manager.');
+      setLeaveStart(''); setLeaveEnd(''); setLeaveReason('');
+      await loadLeaveRows();
+    }
+  }
+
+  async function reviewLeave(request, status) {
+    setError(''); setNotice(''); setBusy(true);
+    const { error: actionError } = await supabase.from('leave_requests').update({
+      status, reviewed_at: new Date().toISOString(), reviewed_by: session.user.id,
+    }).eq('id', request.id).eq('status', 'pending');
+    setBusy(false);
+    if (actionError) setError(actionError.message);
+    else { setNotice(`Leave request ${status}.`); await loadLeaveRows(); }
   }
 
   const ownActive = rows.some((row) => row.user_id === session?.user?.id && !row.clock_out);
@@ -108,6 +151,24 @@ function App() {
       {error && <p className="message error">{error}</p>}{notice && <p className="message success">{notice}</p>}
       <section className="hero-card"><div><span className="status-pill"><span className="status-dot" />{ownActive ? 'Currently clocked in' : 'Not clocked in'}</span><p className="live-time">{new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(now)}</p><p className="subhead">{ownActive ? 'Your shift is in progress.' : 'Ready to start your shift?'}</p></div><div className="clock-actions">{ownActive ? <button className="primary clock-button" disabled={busy} onClick={clockOut}>Clock out <LogOut size={18} /></button> : <button className="primary clock-button" disabled={busy} onClick={clockIn}>Clock in <Clock3 size={18} /></button>}</div></section>
       <div className="stats"><article className="stat-card"><span className="stat-icon"><UsersRound size={18} /></span><div><p className="stat-value">{todaysCount}</p><p className="stat-label">{isAdmin ? 'Team clock-ins today' : 'Clock-ins today'}</p></div></article><article className="stat-card"><span className="stat-icon"><Clock3 size={18} /></span><div><p className="stat-value">{rows.filter((row) => row.user_id === session.user.id).length}</p><p className="stat-label">Your recorded shifts</p></div></article></div>
+      <section className="leave-card">
+        <div className="table-heading leave-heading"><div><h2><CalendarDays size={17} /> Leave requests</h2><p>{isAdmin ? 'Review time-off requests from your team' : 'Request planned or emergency time off'}</p></div><span className="record-count">{leaveRows.filter((item) => item.status === 'pending').length} pending</span></div>
+        {!isAdmin && <form className="leave-form" onSubmit={submitLeave}>
+          <label>Leave type<select value={leaveType} onChange={(event) => setLeaveType(event.target.value)}><option value="annual">Annual leave</option><option value="sick">Sick leave</option><option value="emergency">Emergency leave</option><option value="other">Other</option></select></label>
+          <label>From<input type="date" required value={leaveStart} onChange={(event) => setLeaveStart(event.target.value)} /></label>
+          <label>To<input type="date" required min={leaveStart || undefined} value={leaveEnd} onChange={(event) => setLeaveEnd(event.target.value)} /></label>
+          <label className="reason-field">Reason (optional)<input value={leaveReason} onChange={(event) => setLeaveReason(event.target.value)} maxLength={500} placeholder="Add a short note" /></label>
+          <button className="primary leave-submit" disabled={busy || !leaveStart || !leaveEnd}><CalendarDays size={16} /> Submit request</button>
+        </form>}
+        <div className="table-scroll"><table><thead><tr>{isAdmin && <th>STAFF MEMBER</th>}<th>TYPE</th><th>DATES</th><th>REASON</th><th>STATUS</th>{isAdmin && <th>REVIEW</th>}</tr></thead><tbody>
+          {leaveRows.length === 0 ? <tr><td className="empty" colSpan={isAdmin ? 6 : 4}>No leave requests yet.</td></tr> : leaveRows.map((request) => <tr key={request.id}>
+            {isAdmin && <td>{request.staff_name}</td>}<td>{({ annual: 'Annual', sick: 'Sick', emergency: 'Emergency', other: 'Other' })[request.leave_type] || request.leave_type}</td>
+            <td>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${request.start_date}T00:00:00Z`))}{request.end_date !== request.start_date && <> – {new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${request.end_date}T00:00:00Z`))}</>}</td>
+            <td className="leave-reason">{request.reason || '—'}</td><td><span className={`leave-status ${request.status}`}>{request.status}</span></td>
+            {isAdmin && <td>{request.status === 'pending' ? <div className="review-actions"><button className="approve" disabled={busy} onClick={() => reviewLeave(request, 'approved')} title="Approve" aria-label="Approve"><Check size={16} /></button><button className="reject" disabled={busy} onClick={() => reviewLeave(request, 'rejected')} title="Reject" aria-label="Reject"><X size={16} /></button></div> : request.reviewed_at ? <span className="reviewed-date">{time(request.reviewed_at)}</span> : '—'}</td>}
+          </tr>)}
+        </tbody></table></div>
+      </section>
       <section className="table-card"><div className="table-heading"><div><h2>{isAdmin ? 'Recent team activity' : 'Recent shifts'}</h2><p>{isAdmin ? 'Latest clock-ins from your team' : 'Your latest clock-in and clock-out times'}</p></div><span className="record-count">{rows.length} records</span></div><div className="table-scroll"><table><thead><tr>{isAdmin && <th>STAFF MEMBER</th>}<th>DATE</th><th>CLOCK IN</th><th>CLOCK OUT</th><th>STATUS</th></tr></thead><tbody>{rows.length === 0 ? <tr><td className="empty" colSpan={isAdmin ? 5 : 4}>No attendance records yet.</td></tr> : rows.map((row) => <tr key={row.id}>{isAdmin && <td><span className="person"><span className="avatar tiny">{(row.staff_name || '?')[0].toUpperCase()}</span>{row.staff_name}</span></td>}<td>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(row.clock_in))}</td><td>{time(row.clock_in)}</td><td>{time(row.clock_out)}</td><td><span className={`row-status ${row.clock_out ? 'complete' : 'working'}`}><span />{row.clock_out ? 'Complete' : 'Working'}</span></td></tr>)}</tbody></table></div></section>
       <p className="privacy-note">Times are saved in your team attendance log.</p>
     </section>
@@ -115,3 +176,4 @@ function App() {
 }
 
 createRoot(document.getElementById('root')).render(<React.StrictMode><App /></React.StrictMode>);
+
