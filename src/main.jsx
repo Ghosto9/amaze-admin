@@ -153,19 +153,19 @@ function App() {
       <div className="stats"><article className="stat-card"><span className="stat-icon"><UsersRound size={18} /></span><div><p className="stat-value">{todaysCount}</p><p className="stat-label">{isAdmin ? 'Team clock-ins today' : 'Clock-ins today'}</p></div></article><article className="stat-card"><span className="stat-icon"><Clock3 size={18} /></span><div><p className="stat-value">{rows.filter((row) => row.user_id === session.user.id).length}</p><p className="stat-label">Your recorded shifts</p></div></article></div>
       <section className="leave-card">
         <div className="table-heading leave-heading"><div><h2><CalendarDays size={17} /> Leave requests</h2><p>{isAdmin ? 'Review time-off requests from your team' : 'Request planned or emergency time off'}</p></div><span className="record-count">{leaveRows.filter((item) => item.status === 'pending').length} pending</span></div>
-        {!isAdmin && <form className="leave-form" onSubmit={submitLeave}>
+        <form className="leave-form" onSubmit={submitLeave}>
           <label>Leave type<select value={leaveType} onChange={(event) => setLeaveType(event.target.value)}><option value="annual">Annual leave</option><option value="sick">Sick leave</option><option value="emergency">Emergency leave</option><option value="other">Other</option></select></label>
           <label>From<input type="date" required value={leaveStart} onChange={(event) => setLeaveStart(event.target.value)} /></label>
           <label>To<input type="date" required min={leaveStart || undefined} value={leaveEnd} onChange={(event) => setLeaveEnd(event.target.value)} /></label>
           <label className="reason-field">Reason (optional)<input value={leaveReason} onChange={(event) => setLeaveReason(event.target.value)} maxLength={500} placeholder="Add a short note" /></label>
           <button className="primary leave-submit" disabled={busy || !leaveStart || !leaveEnd}><CalendarDays size={16} /> Submit request</button>
-        </form>}
+        </form>
         <div className="table-scroll"><table><thead><tr>{isAdmin && <th>STAFF MEMBER</th>}<th>TYPE</th><th>DATES</th><th>REASON</th><th>STATUS</th>{isAdmin && <th>REVIEW</th>}</tr></thead><tbody>
           {leaveRows.length === 0 ? <tr><td className="empty" colSpan={isAdmin ? 6 : 4}>No leave requests yet.</td></tr> : leaveRows.map((request) => <tr key={request.id}>
             {isAdmin && <td>{request.staff_name}</td>}<td>{({ annual: 'Annual', sick: 'Sick', emergency: 'Emergency', other: 'Other' })[request.leave_type] || request.leave_type}</td>
             <td>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${request.start_date}T00:00:00Z`))}{request.end_date !== request.start_date && <> – {new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${request.end_date}T00:00:00Z`))}</>}</td>
             <td className="leave-reason">{request.reason || '—'}</td><td><span className={`leave-status ${request.status}`}>{request.status}</span></td>
-            {isAdmin && <td>{request.status === 'pending' ? <div className="review-actions"><button className="approve" disabled={busy} onClick={() => reviewLeave(request, 'approved')} title="Approve" aria-label="Approve"><Check size={16} /></button><button className="reject" disabled={busy} onClick={() => reviewLeave(request, 'rejected')} title="Reject" aria-label="Reject"><X size={16} /></button></div> : request.reviewed_at ? <span className="reviewed-date">{time(request.reviewed_at)}</span> : '—'}</td>}
+            {isAdmin && <td>{request.status === 'pending' && request.user_id !== session.user.id ? <div className="review-actions"><button className="approve" disabled={busy} onClick={() => reviewLeave(request, 'approved')} title="Approve" aria-label="Approve"><Check size={16} /></button><button className="reject" disabled={busy} onClick={() => reviewLeave(request, 'rejected')} title="Reject" aria-label="Reject"><X size={16} /></button></div> : request.status === 'pending' ? <span className="reviewed-date">Self-review unavailable</span> : request.reviewed_at ? <span className="reviewed-date">{time(request.reviewed_at)}</span> : '—'}</td>}
           </tr>)}
         </tbody></table></div>
       </section>
