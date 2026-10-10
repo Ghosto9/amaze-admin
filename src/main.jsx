@@ -1,0 +1,117 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { createClient } from '@supabase/supabase-js';
+import { ArrowDownToLine, Clock3, LogOut, UsersRound } from 'lucide-react';
+import './style.css';
+
+const url = import.meta.env.VITE_SUPABASE_URL;
+const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+const supabase = url && key ? createClient(url, key) : null;
+
+function time(value) {
+  if (!value) return '—';
+  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
+}
+
+function escapeCsv(value) {
+  const text = String(value ?? '');
+  return `"${text.replaceAll('"', '""')}"`;
+}
+
+function App() {
+  const [session, setSession] = useState(null);
+  const [name, setName] = useState('');
+  const [password, setPassword] = useState('');
+  const [rows, setRows] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [now, setNow] = useState(new Date());
+  const isAdmin = session?.user?.app_metadata?.role === 'admin';
+
+  useEffect(() => {
+    if (!supabase) return;
+    supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    const { data } = supabase.auth.onAuthStateChange((_event, value) => setSession(value));
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  async function loadRows() {
+    if (!supabase || !session) return;
+    const query = supabase.from('attendance').select('*').order('clock_in', { ascending: false }).limit(300);
+    const { data, error: loadError } = await query;
+    if (loadError) setError(loadError.message);
+    else setRows(data ?? []);
+  }
+
+  useEffect(() => { loadRows(); }, [session, isAdmin]);
+
+  async function signIn(event) {
+    event.preventDefault(); setError(''); setBusy(true);
+    const { error: signInError } = await supabase.auth.signInWithPassword({ email: name.trim(), password });
+    setBusy(false);
+    if (signInError) setError(signInError.message);
+  }
+
+  async function clockIn() {
+    setError(''); setBusy(true);
+    const staffName = session.user.user_metadata?.full_name || session.user.email;
+    const { error: actionError } = await supabase.from('attendance').insert({ user_id: session.user.id, staff_name: staffName });
+    setBusy(false);
+    if (actionError) setError(actionError.message);
+    else { setNotice('You are clocked in.'); await loadRows(); }
+  }
+
+  async function clockOut() {
+    const active = rows.find((row) => row.user_id === session.user.id && !row.clock_out);
+    if (!active) return;
+    setError(''); setBusy(true);
+    const { error: actionError } = await supabase.from('attendance').update({ clock_out: new Date().toISOString() }).eq('id', active.id);
+    setBusy(false);
+    if (actionError) setError(actionError.message);
+    else { setNotice('You are clocked out.'); await loadRows(); }
+  }
+
+  const ownActive = rows.some((row) => row.user_id === session?.user?.id && !row.clock_out);
+  const todaysCount = useMemo(() => rows.filter((row) => new Date(row.clock_in).toDateString() === now.toDateString()).length, [rows, now]);
+
+  function exportCsv() {
+    const csv = [['Staff name', 'Clock in', 'Clock out'], ...rows.map((row) => [row.staff_name, time(row.clock_in), time(row.clock_out)])]
+      .map((line) => line.map(escapeCsv).join(',')).join('\r\n');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+    link.download = `attendance-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click(); URL.revokeObjectURL(link.href);
+  }
+
+  if (!supabase) return <main className="setup"><div className="brand-mark"><Clock3 /></div><h1>One place to clock in.</h1><p>Add your Supabase project URL and publishable key to <code>.env</code>, then start the app. Setup steps are in the README.</p></main>;
+
+  if (!session) return <main className="login-wrap"><section className="login-card">
+    <div className="brand-mark"><Clock3 /></div><p className="eyebrow">TEAM ATTENDANCE</p><h1>Welcome back</h1><p className="subhead">Sign in to record your shift.</p>
+    <form onSubmit={signIn}>
+      <label>Email<input type="email" autoComplete="username" required value={name} onChange={(event) => setName(event.target.value)} placeholder="you@company.com" /></label>
+      <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Your password" /></label>
+      {error && <p className="message error">{error}</p>}
+      <button className="primary full" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+    </form><p className="login-foot">Ask your administrator for an account.</p>
+  </section><p className="copyright">Simple attendance for your team</p></main>;
+
+  return <main className="app-shell">
+    <header className="topbar"><a className="wordmark" href="#"><span className="brand-mark small"><Clock3 /></span> <span>Attendance</span></a><div className="user-menu"><span className="avatar">{(session.user.user_metadata?.full_name || session.user.email || 'S')[0].toUpperCase()}</span><span className="user-email">{session.user.user_metadata?.full_name || session.user.email}</span><button className="icon-button" onClick={() => supabase.auth.signOut()} aria-label="Sign out" title="Sign out"><LogOut size={18} /></button></div></header>
+    <section className="content">
+      <div className="page-heading"><div><p className="eyebrow">{new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).format(now)}</p><h1>{isAdmin ? 'Team attendance' : 'Your attendance'}</h1><p className="subhead">Keep your workday on record.</p></div>{isAdmin && <button className="secondary" onClick={exportCsv}><ArrowDownToLine size={17} /> Export Excel CSV</button>}</div>
+      {error && <p className="message error">{error}</p>}{notice && <p className="message success">{notice}</p>}
+      <section className="hero-card"><div><span className="status-pill"><span className="status-dot" />{ownActive ? 'Currently clocked in' : 'Not clocked in'}</span><p className="live-time">{new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(now)}</p><p className="subhead">{ownActive ? 'Your shift is in progress.' : 'Ready to start your shift?'}</p></div><div className="clock-actions">{ownActive ? <button className="primary clock-button" disabled={busy} onClick={clockOut}>Clock out <LogOut size={18} /></button> : <button className="primary clock-button" disabled={busy} onClick={clockIn}>Clock in <Clock3 size={18} /></button>}</div></section>
+      <div className="stats"><article className="stat-card"><span className="stat-icon"><UsersRound size={18} /></span><div><p className="stat-value">{todaysCount}</p><p className="stat-label">{isAdmin ? 'Team clock-ins today' : 'Clock-ins today'}</p></div></article><article className="stat-card"><span className="stat-icon"><Clock3 size={18} /></span><div><p className="stat-value">{rows.filter((row) => row.user_id === session.user.id).length}</p><p className="stat-label">Your recorded shifts</p></div></article></div>
+      <section className="table-card"><div className="table-heading"><div><h2>{isAdmin ? 'Recent team activity' : 'Recent shifts'}</h2><p>{isAdmin ? 'Latest clock-ins from your team' : 'Your latest clock-in and clock-out times'}</p></div><span className="record-count">{rows.length} records</span></div><div className="table-scroll"><table><thead><tr>{isAdmin && <th>STAFF MEMBER</th>}<th>DATE</th><th>CLOCK IN</th><th>CLOCK OUT</th><th>STATUS</th></tr></thead><tbody>{rows.length === 0 ? <tr><td className="empty" colSpan={isAdmin ? 5 : 4}>No attendance records yet.</td></tr> : rows.map((row) => <tr key={row.id}>{isAdmin && <td><span className="person"><span className="avatar tiny">{(row.staff_name || '?')[0].toUpperCase()}</span>{row.staff_name}</span></td>}<td>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(row.clock_in))}</td><td>{time(row.clock_in)}</td><td>{time(row.clock_out)}</td><td><span className={`row-status ${row.clock_out ? 'complete' : 'working'}`}><span />{row.clock_out ? 'Complete' : 'Working'}</span></td></tr>)}</tbody></table></div></section>
+      <p className="privacy-note">Times are saved in your team attendance log.</p>
+    </section>
+  </main>;
+}
+
+createRoot(document.getElementById('root')).render(<React.StrictMode><App /></React.StrictMode>);
