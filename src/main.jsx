@@ -33,9 +33,6 @@ function timeOnly(value) {
 }
 
 function lunchMilliseconds(row, currentTime = new Date()) {
-}
-
-function lunchMilliseconds(row, currentTime = new Date()) {
   if (!row?.lunch_start) return 0;
   const start = new Date(row.lunch_start).getTime();
   const end = row.lunch_end ? new Date(row.lunch_end).getTime() : (row.clock_out ? new Date(row.clock_out).getTime() : currentTime.getTime());
@@ -56,9 +53,6 @@ function durationLabel(milliseconds) {
   const minutes = String(Math.floor((totalSeconds % 3600) / 60)).padStart(2, '0');
   const seconds = String(totalSeconds % 60).padStart(2, '0');
   return `${hours}:${minutes}:${seconds}`;
-}
-
-function escapeCsv
 }
 
 function escapeCsv(value) {
