@@ -23,7 +23,7 @@ npm run dev
 
 This project is configured in Vercel with `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. The Vercel rewrite is included. Supabase Auth's allowed redirect URLs should include the deployed site URL.
 
-The manager's **Export Excel CSV** button downloads a UTF-8 CSV that opens directly in Excel. Timestamps are displayed in the browser's local timezone; the database stores them as UTC timestamps.
+The manager's **Export Excel CSV** button downloads a UTF-8 CSV that opens directly in Excel, including lunch start/end and total net hours. Staff can start and end one lunch break per shift; total hours exclude the lunch duration. Timestamps are displayed in the browser's local timezone; the database stores them as UTC timestamps.
 
 Staff and the manager can submit leave requests from the **Leave requests** section. Requests remain pending until an administrator reviews them; managers cannot approve their own request. The leave request table and row-level security policies are included in `supabase/schema.sql` and the versioned migration under `supabase/migrations/`.
 
