@@ -13,3 +13,6 @@
 .attendance-summary .summary-label{font-size:11px;color:#818b96;margin:0 0 7px}
 .attendance-summary .summary-value{font:700 19px Manrope,sans-serif;color:#34414d;margin:0}
 @media(max-width:600px){.attendance-summary{grid-template-columns:1fr}.attendance-summary .summary-item{padding:13px}}
+
+/* Keep the admin Excel export readable without affecting leave-review actions. */
+.export-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-shrink:0}.export-button{min-height:42px;white-space:nowrap;justify-content:center}@media(max-width:600px){.page-heading{flex-wrap:wrap}.export-actions{width:100%;justify-content:flex-start}.export-button{min-height:40px}}
