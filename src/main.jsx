@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createClient } from '@supabase/supabase-js';
+import * as XLSX from 'xlsx';
 import { ArrowDownToLine, CalendarDays, Check, Clock3, LogOut, UsersRound, X } from 'lucide-react';
 import './style.css';
 
@@ -58,6 +59,21 @@ function durationLabel(milliseconds) {
 function escapeCsv(value) {
   const text = String(value ?? '');
   return `"${text.replaceAll('"', '""')}"`;
+}
+
+function excelDateTime(value) {
+  if (!value) return null;
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(value)).reduce((result, part) => {
+    if (part.type !== 'literal') result[part.type] = Number(part.value);
+    return result;
+  }, {});
+  const utcMillis = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second);
+  return utcMillis / 86400000 + 25569;
 }
 
 function App() {
@@ -233,6 +249,45 @@ function App() {
     URL.revokeObjectURL(link.href);
   }
 
+  function exportXlsx() {
+    const headers = ['Staff name', 'Clock in', 'Lunch out', 'Lunch in', 'Clock out', 'Total attendance hours', 'Lunch duration hours', 'Net working hours'];
+    const data = [
+      headers,
+      ...rows.map((row) => {
+        const end = row.clock_out ? new Date(row.clock_out) : now;
+        const totalMs = Math.max(0, end.getTime() - new Date(row.clock_in).getTime());
+        return [
+          row.staff_name || '',
+          excelDateTime(row.clock_in),
+          excelDateTime(row.lunch_start),
+          excelDateTime(row.lunch_end),
+          excelDateTime(row.clock_out),
+          totalMs / 86400000,
+          lunchMilliseconds(row, end) / 86400000,
+          workedMilliseconds(row, end) / 86400000,
+        ];
+      }),
+    ];
+    const worksheet = XLSX.utils.aoa_to_sheet(data);
+    for (let r = 1; r < data.length; r += 1) {
+      for (const c of [1, 2, 3, 4]) {
+        const cell = worksheet[XLSX.utils.encode_cell({ r, c })];
+        if (cell && typeof cell.v === 'number') cell.z = 'dd mmm yyyy, hh:mm:ss';
+      }
+      for (const c of [5, 6, 7]) {
+        const cell = worksheet[XLSX.utils.encode_cell({ r, c })];
+        if (cell && typeof cell.v === 'number') cell.z = '[h]:mm:ss';
+      }
+    }
+    worksheet['!cols'] = [
+      { wch: 22 }, { wch: 24 }, { wch: 24 }, { wch: 24 },
+      { wch: 24 }, { wch: 24 }, { wch: 22 }, { wch: 22 },
+    ];
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Attendance');
+    XLSX.writeFile(workbook, `attendance-${new Date().toISOString().slice(0, 10)}.xlsx`);
+  }
+
   if (!supabase) return <main className="setup"><div className="brand-mark"><Clock3 /></div><h1>One place to clock in.</h1><p>Add your Supabase project URL and publishable key to <code>.env</code>, then start the app. Setup steps are in the README.</p></main>;
 
   if (!session) return <main className="login-wrap"><section className="login-card">
@@ -248,7 +303,7 @@ function App() {
   return <main className="app-shell">
     <header className="topbar"><a className="wordmark" href="#"><span className="brand-mark small"><Clock3 /></span> <span>Attendance</span></a><div className="user-menu"><span className="avatar">{(session.user.user_metadata?.full_name || session.user.email || 'S')[0].toUpperCase()}</span><span className="user-email">{session.user.user_metadata?.full_name || session.user.email}</span><button type="button" className="icon-button" onClick={signOut} disabled={busy} aria-label="Sign out" title="Sign out">{busy ? <span aria-hidden="true">…</span> : <LogOut size={18} />}</button></div></header>
     <section className="content">
-      <div className="page-heading"><div><p className="eyebrow">{new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).format(now)}</p><h1>{isAdmin ? 'Team attendance' : 'Your attendance'}</h1><p className="subhead">Keep your workday on record.</p></div>{isAdmin && <button className="secondary" onClick={exportCsv}><ArrowDownToLine size={17} /> Export Excel CSV</button>}</div>
+      <div className="page-heading"><div><p className="eyebrow">{new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).format(now)}</p><h1>{isAdmin ? 'Team attendance' : 'Your attendance'}</h1><p className="subhead">Keep your workday on record.</p></div>{isAdmin && <div className="review-actions"><button className="secondary" onClick={exportCsv}><ArrowDownToLine size={17} /> Export CSV</button><button className="secondary" onClick={exportXlsx}><ArrowDownToLine size={17} /> Export Excel (.xlsx)</button></div>}</div>
       {error && <p className="message error">{error}</p>}{notice && <p className="message success">{notice}</p>}
       <section className="hero-card"><div><span className="status-pill"><span className="status-dot" />{ownActiveRow?.lunch_start && !ownActiveRow.lunch_end ? 'On lunch break' : ownActive ? 'Currently clocked in' : 'Not clocked in'}</span><p className="live-time">{timeOnly(now)}</p><p className="subhead">{ownActive ? `Net work time today: ${durationLabel(workedMilliseconds(ownActiveRow, now))}` : 'Ready to start your shift?'}</p></div><div className="clock-actions">{ownActive ? <>{ownActiveRow?.lunch_start && !ownActiveRow.lunch_end ? <button className="secondary clock-button" disabled={busy} onClick={endLunch}>End lunch</button> : <>{!ownActiveRow?.lunch_start && <button className="secondary clock-button" disabled={busy} onClick={startLunch}>Start lunch</button>}<button className="primary clock-button" disabled={busy} onClick={clockOut}>Clock out <LogOut size={18} /></button></>}</> : <button className="primary clock-button" disabled={busy} onClick={clockIn}>Clock in <Clock3 size={18} /></button>}</div></section>
       <div className="stats"><article className="stat-card"><span className="stat-icon"><UsersRound size={18} /></span><div><p className="stat-value">{todaysCount}</p><p className="stat-label">{isAdmin ? 'Team clock-ins today' : 'Clock-ins today'}</p></div></article><article className="stat-card"><span className="stat-icon"><Clock3 size={18} /></span><div><p className="stat-value">{rows.filter((row) => row.user_id === session.user.id).length}</p><p className="stat-label">Your recorded shifts</p></div></article></div>
