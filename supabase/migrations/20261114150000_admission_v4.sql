@@ -38,7 +38,7 @@ BEGIN
   IF to_regprocedure('public.admission_create_with_schedule(text,uuid,uuid,date,numeric,numeric,jsonb,date,date,text)') IS NOT NULL
      OR to_regprocedure('public.admission_allocate_payment(uuid,uuid,numeric,text)') IS NOT NULL
      OR to_regprocedure('public.admission_reverse_allocation(uuid,numeric,text)') IS NOT NULL
-     OR to_regprocedure('public.admission_correct_allocation(uuid,uuid,numeric,text)') IS NOT NULL THEN
+     OR to_regprocedure('public.admission_correct_allocation(uuid,uuid,numeric,text)') IS NOT NULL\n     OR to_regprocedure('public.admission_record_receipt_correction(uuid,text,text,jsonb,uuid)') IS NOT NULL\n     OR to_regprocedure('public.admission_reject_receipt_correction_mutation()') IS NOT NULL\n     OR to_regprocedure('public.admission_stamp_receipt_correction()') IS NOT NULL THEN
     RAISE EXCEPTION 'V4 preflight: Admission RPC collision; inspect before migration';
   END IF;
 END
