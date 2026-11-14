@@ -516,7 +516,7 @@ end $$;
 create table public.payment_receipt_corrections (
   id uuid primary key default gen_random_uuid(),
   payment_id uuid not null references public.payments(id) on delete restrict,
-  correction_type text not null check (correction_type in ('data_correction','void','refund_evidence')),
+  correction_type text not null check (correction_type in ('data_correction','void_evidence','refund_evidence)),
   reason text not null check (nullif(trim(reason),'') is not null),
   correction_details jsonb not null default '{}'::jsonb check (jsonb_typeof(correction_details)='object'),
   replacement_payment_id uuid references public.payments(id) on delete restrict,
@@ -548,7 +548,7 @@ create or replace function public.admission_record_receipt_correction(
 declare v_admission uuid; v_student uuid; v_replacement_admission uuid; v_id uuid;
 begin
   if auth.uid() is null or (auth.jwt()->'app_metadata'->>'role') is distinct from 'admin' then raise exception 'admin authentication required'; end if;
-  if nullif(pg_catalog.btrim(p_reason),'') is null or p_correction_type not in ('data_correction','void','refund_evidence')
+  if nullif(pg_catalog.btrim(p_reason),'') is null or p_correction_type not in ('data_correction','void_evidence','refund_evidence)
      or p_correction_details is null or pg_catalog.jsonb_typeof(p_correction_details) is distinct from 'object' then
     raise exception 'valid correction type, reason, and JSON object required';
   end if;
