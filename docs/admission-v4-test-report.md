@@ -17,7 +17,7 @@ Status snapshot: work in progress. No staging database was created and no produc
 | Cancellation/waiver/history | BLOCKED | Requires staging runtime |
 | Student isolation | BLOCKED | Requires at least two student Auth identities |
 | Staff attendance/leave regression | BLOCKED | Requires staging Auth sessions and existing workflow tests |
-| Local build/lint/app tests | BLOCKED | Repository checkout is unavailable locally; GitHub preview build status is reported separately |
-| Vercel preview | PASS | Vercel reports READY deployment for branch commit `e0a98f4`; later application commits require a new preview check |
+| Frontend production build | PASS | Vercel reports READY and the preview URL returns HTTP 200; built JS contains Admin, Student and receipt-correction code. No signed-in UI/data flow tested. |\n| Local lint/app tests | BLOCKED | No local repository checkout or test/lint scripts are available in this workspace |
+| Vercel preview | PASS | Vercel READY for `feature/admission-v4` commit `9d1837e`; preview `https://attendance-amaze-59qx33ukb-amzcs.vercel.app` returned HTTP 200. Built app commit `bf82fbd` also READY. No production alias was changed. |
 
 Do not mark blocked tests as passed. Update this report only with executed evidence.
