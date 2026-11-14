@@ -4,6 +4,7 @@ import { createClient } from '@supabase/supabase-js';
 import * as XLSX from 'xlsx';
 import { ArrowDownToLine, CalendarDays, Check, Clock3, LogOut, UsersRound, X } from 'lucide-react';
 import './style.css';
+import AdmissionModule from './AdmissionModule.jsx';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -91,6 +92,8 @@ function App() {
   const [notice, setNotice] = useState('');
   const [now, setNow] = useState(new Date());
   const isAdmin = session?.user?.app_metadata?.role === 'admin';
+  const isStudent = session?.user?.app_metadata?.role === 'student';
+  const [showAdmissions, setShowAdmissions] = useState(false);
 
   useEffect(() => {
     if (!supabase) return;
@@ -119,7 +122,7 @@ function App() {
     else setLeaveRows(data ?? []);
   }
 
-  useEffect(() => { loadRows(); loadLeaveRows(); }, [session, isAdmin]);
+  useEffect(() => { if (!isStudent) { loadRows(); loadLeaveRows(); } }, [session, isAdmin, isStudent]);
 
   async function signOut() {
     setError('');
@@ -300,8 +303,11 @@ function App() {
     </form><p className="login-foot">Ask your administrator for an account.</p>
   </section><p className="copyright">Simple attendance for your team</p></main>;
 
+  if (isStudent) return <AdmissionModule supabase={supabase} session={session} onSignOut={signOut} />;
+  if (isAdmin && showAdmissions) return <AdmissionModule supabase={supabase} session={session} onBack={() => setShowAdmissions(false)} onSignOut={signOut} />;
+
   return <main className="app-shell">
-    <header className="topbar"><a className="wordmark" href="#"><span className="brand-mark small"><Clock3 /></span> <span>Attendance</span></a><div className="user-menu"><span className="avatar">{(session.user.user_metadata?.full_name || session.user.email || 'S')[0].toUpperCase()}</span><span className="user-email">{session.user.user_metadata?.full_name || session.user.email}</span><button type="button" className="icon-button" onClick={signOut} disabled={busy} aria-label="Sign out" title="Sign out">{busy ? <span aria-hidden="true">…</span> : <LogOut size={18} />}</button></div></header>
+    <header className="topbar"><a className="wordmark" href="#"><span className="brand-mark small"><Clock3 /></span> <span>Attendance</span></a><div className="user-menu">{isAdmin && <button type="button" className="secondary" onClick={() => setShowAdmissions(true)}>Admissions</button>}<span className="avatar">{(session.user.user_metadata?.full_name || session.user.email || 'S')[0].toUpperCase()}</span><span className="user-email">{session.user.user_metadata?.full_name || session.user.email}</span><button type="button" className="icon-button" onClick={signOut} disabled={busy} aria-label="Sign out" title="Sign out">{busy ? <span aria-hidden="true">…</span> : <LogOut size={18} />}</button></div></header>
     <section className="content">
       <div className="page-heading"><div><p className="eyebrow">{new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).format(now)}</p><h1>{isAdmin ? 'Team attendance' : 'Your attendance'}</h1><p className="subhead">Keep your workday on record.</p></div>{isAdmin && <div className="export-actions"><button className="secondary export-button" onClick={exportXlsx}><ArrowDownToLine size={17} /> Export Excel (.xlsx)</button></div>}</div>
       {error && <p className="message error">{error}</p>}{notice && <p className="message success">{notice}</p>}
