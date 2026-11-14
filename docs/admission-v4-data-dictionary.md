@@ -21,7 +21,7 @@ Status: review draft. V3 remains unchanged.
 - Staff have no Admission financial access. Students read only records linked to their Auth identity.
 
 ## Receipt correction evidence
-Use `admission_record_receipt_correction` to append a reasoned `data_correction`, `void`, or `refund_evidence` event, with structured details and optional same-admission replacement receipt link. Original rows are never updated/deleted. The event does not alter receipt totals, allocation caps, or cash/bank balances. Actual refund posting and the financial treatment of a wrong amount require an approved accounting workflow and are not automated by this draft.
+Use `admission_record_receipt_correction` to append a reasoned `data_correction`, `void_evidence`, or `refund_evidence` event, with structured details and optional same-admission replacement receipt link. Original rows are never updated/deleted. The event does not alter receipt totals, allocation caps, or cash/bank balances. Actual refund posting and the financial treatment of a wrong amount require an approved accounting workflow and are not automated by this draft.
 
 ## Unresolved decisions
 1. Whether receipt correction events need approval/sign-off or attachments.
