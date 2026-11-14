@@ -452,7 +452,7 @@ begin
   if not found then raise exception 'original allocation not found'; end if;
   v_admission:=v_source.admission_id;
   select status into v_status from public.admissions where id=v_admission for update;
-  if not found or (v_status='cancelled' and p_replacement_fee_due_id is not null) then raise exception 'after cancellation only reversal-only correction is allowed'; end if;
+  if not found then raise exception 'admission not found'; end if;
   perform 1 from public.payments where id=v_source.payment_id for update;
   if not found then raise exception 'source payment not found'; end if;
   perform 1 from public.fee_dues where id=v_source.fee_due_id for update;
