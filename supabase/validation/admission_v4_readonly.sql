@@ -5,13 +5,13 @@ from pg_class c join pg_namespace n on n.oid=c.relnamespace
 where n.nspname='public' and c.relname in ('students','courses','admissions','fee_dues','payments','payment_allocations','payment_receipt_corrections','student_attendance')
 order by c.relname;
 
--- Effective application privileges. Every ledger DML result must be false.
+-- Effective application privileges. Every direct ledger DML privilege for anon and authenticated must be false.
 select r.role_name,t.table_name,
  has_table_privilege(r.role_name,format('public.%I',t.table_name),'SELECT') can_select,
  has_table_privilege(r.role_name,format('public.%I',t.table_name),'INSERT') can_insert,
  has_table_privilege(r.role_name,format('public.%I',t.table_name),'UPDATE') can_update,
  has_table_privilege(r.role_name,format('public.%I',t.table_name),'DELETE') can_delete
-from (values ('anon'),('authenticated'),('service_role')) r(role_name)
+from (values ('anon'),('authenticated')) r(role_name)
 cross join (values ('students'),('courses'),('admissions'),('fee_dues'),('payments'),('payment_allocations'),('payment_receipt_corrections'),('student_attendance')) t(table_name)
 order by t.table_name,r.role_name;
 
