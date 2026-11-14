@@ -9,7 +9,7 @@ Not ready for production. V4 migration and UI are branch drafts. The live produc
 - Both existing staff tables have RLS enabled and expected columns.
 - Six current staff RLS policies were present.
 - Effective privileges show anon/authenticated have table-level SELECT/INSERT/UPDATE/DELETE on both legacy tables; no anon RLS policy was present. The V4 migration leaves these tables/grants/policies untouched. Review legacy grant hardening separately.
-- Migration ledger: create attendance, add leave requests, add lunch times.
+- Migration ledger: create attendance, add leave requests, add lunch times.\n- Supabase branch API reports only `main` and status `MIGRATIONS_FAILED`; investigate this branch status before any future migration.
 - Vercel project `attendance-amaze`, connected Git branch preview observed READY.
 
 ## Blockers
@@ -18,7 +18,7 @@ Not ready for production. V4 migration and UI are branch drafts. The live produc
 3. Role-based RLS and actual direct-DML negative tests remain unrun.
 4. Receipt correction events are append-only evidence only; amount correction/refund accounting workflow needs a business-approved design.
 5. Student attendance remains provisional.
-6. Latest Vercel build for the full UI commit series needs verification; the earlier READY preview preceded UI changes.
+6. No signed-in browser data-flow smoke test has been run; only preview HTTP and built asset checks passed.
 7. The production database needs a fresh backup and a final schema comparison immediately before any production write.
 
 ## Shortest safe path
