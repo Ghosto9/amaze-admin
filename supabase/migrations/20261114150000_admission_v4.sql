@@ -527,28 +527,28 @@ create table public.payment_receipt_corrections (
 create index payment_receipt_corrections_payment_idx on public.payment_receipt_corrections(payment_id,created_at desc);
 
 create or replace function public.admission_reject_receipt_correction_mutation() returns trigger
-language plpgsql set search_path=pg_catalog as $
-begin raise exception 'receipt correction events are append-only'; return null; end $;
+language plpgsql set search_path=pg_catalog as $$
+begin raise exception 'receipt correction events are append-only'; return null; end $$;
 create trigger payment_receipt_corrections_append_only before update or delete on public.payment_receipt_corrections
 for each row execute function public.admission_reject_receipt_correction_mutation();
 
 create or replace function public.admission_stamp_receipt_correction() returns trigger
-language plpgsql set search_path=pg_catalog as $
+language plpgsql set search_path=pg_catalog as $$
 begin
   if auth.uid() is null or (auth.jwt()->'app_metadata'->>'role') is distinct from 'admin' then raise exception 'admin authentication required'; end if;
   new.created_by:=auth.uid();
   return new;
-end $;
+end $$;
 create trigger payment_receipt_corrections_stamp before insert on public.payment_receipt_corrections
 for each row execute function public.admission_stamp_receipt_correction();
 
 create or replace function public.admission_record_receipt_correction(
   p_payment_id uuid,p_correction_type text,p_reason text,p_correction_details jsonb default '{}'::jsonb,p_replacement_payment_id uuid default null
-) returns uuid language plpgsql security definer set search_path=pg_catalog as $
+) returns uuid language plpgsql security definer set search_path=pg_catalog as $$
 declare v_admission uuid; v_student uuid; v_replacement_admission uuid; v_id uuid;
 begin
   if auth.uid() is null or (auth.jwt()->'app_metadata'->>'role') is distinct from 'admin' then raise exception 'admin authentication required'; end if;
-  if nullif(pg_catalog.btrim(p_reason),'') is null or p_correction_type not in ('data_correction','void_evidence','refund_evidence)
+  if nullif(pg_catalog.btrim(p_reason),'') is null or p_correction_type not in ('data_correction','void_evidence','refund_evidence')
      or p_correction_details is null or pg_catalog.jsonb_typeof(p_correction_details) is distinct from 'object' then
     raise exception 'valid correction type, reason, and JSON object required';
   end if;
@@ -561,7 +561,7 @@ begin
   insert into public.payment_receipt_corrections(payment_id,correction_type,reason,correction_details,replacement_payment_id,created_by)
   values(p_payment_id,p_correction_type,pg_catalog.btrim(p_reason),p_correction_details,p_replacement_payment_id,auth.uid()) returning id into v_id;
   return v_id;
-end $;
+end $$;
 
 -- RLS and least-privilege grants. No application role can INSERT/UPDATE/DELETE ledger rows.
 alter table public.students enable row level security;
