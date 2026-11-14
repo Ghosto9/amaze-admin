@@ -516,7 +516,7 @@ end $$;
 create table public.payment_receipt_corrections (
   id uuid primary key default gen_random_uuid(),
   payment_id uuid not null references public.payments(id) on delete restrict,
-  correction_type text not null check (correction_type in ('data_correction','void_evidence','refund_evidence)),
+  correction_type text not null check (correction_type in ('data_correction','void_evidence','refund_evidence')),
   reason text not null check (nullif(trim(reason),'') is not null),
   correction_details jsonb not null default '{}'::jsonb check (jsonb_typeof(correction_details)='object'),
   replacement_payment_id uuid references public.payments(id) on delete restrict,
