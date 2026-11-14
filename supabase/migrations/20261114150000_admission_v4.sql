@@ -1,3 +1,5 @@
+BEGIN;
+
 -- AMAZE Admission V4 additive migration. Never drops or recreates existing attendance/leave tables.
 -- Full baseline assertions run before any DDL. Apply only to isolated staging after review.
 DO $preflight$
@@ -651,3 +653,4 @@ alter function public.admission_record_receipt_correction(uuid,text,text,jsonb,u
 -- course/admission FK; add it only if attendance must be attributed to concurrent enrollments.
 -- app roles never update/delete receipts or ledger rows; corrections append reversal + replacement.
 
+COMMIT;
