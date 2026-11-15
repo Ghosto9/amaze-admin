@@ -225,7 +225,6 @@ function App() {
   }
 
   const ownActive = rows.some((row) => row.user_id === session?.user?.id && !row.clock_out);
-  const ownActiveRow = rows.find((row) => row.user_id === session?.user?.id && !row.clock_out);
   const todaysCount = useMemo(() => rows.filter((row) => new Date(row.clock_in).toDateString() === now.toDateString()).length, [rows, now]);
 
   function exportCsv() {
