@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import * as XLSX from 'xlsx';
 import './admission.css';
 
 const emptySchedule = [{ installment_number: 1, amount_due: '', due_date: '', installment_label: 'Installment 1' }];
@@ -134,6 +135,101 @@ export default function AdmissionModule({ supabase, session, onSignOut, onBack }
     if (result) setCancelForm({ admission_id: '', reason: '' });
   }
 
+
+  function admissionExportRows() {
+    return admissions.map(a => {
+      const student = a.students?.full_name || '';
+      const course = a.courses?.course_name || '';
+      const relatedDues = dues.filter(d => d.admission_id === a.id);
+      const totalDue = relatedDues.reduce((sum, d) => sum + Number(d.amount_due || 0), 0);
+      const totalPaid = relatedDues.reduce((sum, d) => sum + Number(d.paid_amount || 0), 0);
+      const balance = relatedDues.reduce((sum, d) => sum + Number(d.balance_amount || 0), 0);
+      return {
+        'Admission Number': a.admission_number,
+        'Student Code': a.students?.student_code || '',
+        'Student Name': student,
+        'Course Code': a.courses?.course_code || '',
+        'Course': course,
+        'Admission Date': a.admission_date,
+        'Course Fee': Number(a.course_fee || 0),
+        'Discount': Number(a.discount_amount || 0),
+        'Net Fee': Number(a.net_fee || 0),
+        'Scheduled Fee': totalDue,
+        'Paid': totalPaid,
+        'Pending Balance': balance,
+        'Admission Status': a.status
+      };
+    });
+  }
+
+  function exportAdmissionCsv() {
+    try {
+      const csv = XLSX.utils.sheet_to_csv(XLSX.utils.json_to_sheet(admissionExportRows()));
+      const blob = new Blob([ '\\uFEFF', csv ], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'amaze-admission-register.csv';
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      setError(e?.message || 'CSV export failed.');
+    }
+  }
+
+  function exportAdmissionWorkbook() {
+    try {
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(admissionExportRows()), 'Admission Register');
+
+      const feeSummary = admissions.map(a => {
+        const relatedDues = dues.filter(d => d.admission_id === a.id);
+        const totalDue = relatedDues.reduce((sum, d) => sum + Number(d.amount_due || 0), 0);
+        const totalPaid = relatedDues.reduce((sum, d) => sum + Number(d.paid_amount || 0), 0);
+        const balance = relatedDues.reduce((sum, d) => sum + Number(d.balance_amount || 0), 0);
+        const nextDue = relatedDues.filter(d => Number(d.balance_amount || 0) > 0 && d.due_date).map(d => d.due_date).sort()[0] || '';
+        return {
+          'Admission Number': a.admission_number,
+          'Student': a.students?.full_name || '',
+          'Course': a.courses?.course_name || '',
+          'Net Fee': Number(a.net_fee || 0),
+          'Scheduled Fee': totalDue,
+          'Total Paid': totalPaid,
+          'Pending Balance': balance,
+          'Next Due Date': nextDue,
+          'Installments': relatedDues.length
+        };
+      });
+      XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(feeSummary), 'Fee Summary');
+
+      const receiptRows = payments.map(p => ({
+        'Receipt Number': p.receipt_number,
+        'Admission Number': admissions.find(a => a.id === p.admission_id)?.admission_number || '',
+        'Amount Received': Number(p.amount_received || 0),
+        'Payment Date': p.payment_date,
+        'Payment Mode': p.payment_mode,
+        'Transaction Reference': p.transaction_reference || '',
+        'Remarks': p.remarks || ''
+      }));
+      XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(receiptRows), 'Receipts');
+
+      const allocationRows = allocations.map(x => ({
+        'Admission Number': admissions.find(a => a.id === x.admission_id)?.admission_number || '',
+        'Receipt Number': payments.find(p => p.id === x.payment_id)?.receipt_number || '',
+        'Entry Type': x.entry_type,
+        'Amount Allocated': Number(x.amount_allocated || 0),
+        'Fee Due ID': x.fee_due_id,
+        'Reverses Allocation ID': x.reverses_allocation_id || '',
+        'Reason': x.reversal_reason || x.entry_note || '',
+        'Created At': x.created_at
+      }));
+      XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(allocationRows), 'Payment Allocations');
+      XLSX.writeFile(workbook, 'amaze-admission-finance-report.xlsx');
+    } catch (e) {
+      setError(e?.message || 'Excel export failed.');
+    }
+  }
+
   if (!isAdmin && !isStudent) return <main className="admission-page"><h1>Admission access unavailable</h1><p>This area is limited to Admin and Student roles.</p><button onClick={onSignOut}>Sign out</button></main>;
 
   const myAdmissionIds = new Set(admissions.map(x => x.id));
@@ -161,7 +257,7 @@ export default function AdmissionModule({ supabase, session, onSignOut, onBack }
       <section className="admission-panel"><h2>Record receipt and allocate</h2><div className="admission-grid"><form onSubmit={addReceipt}><h3>New receipt</h3><select required value={receiptForm.admission_id} onChange={e=>setReceiptForm({...receiptForm,admission_id:e.target.value})}><option value="">Choose admission</option>{admissions.filter(a=>a.status!=='cancelled').map(a=><option key={a.id} value={a.id}>{a.admission_number}</option>)}</select><input required placeholder="Receipt number" value={receiptForm.receipt_number} onChange={e=>setReceiptForm({...receiptForm,receipt_number:e.target.value})}/><input required type="number" min="0.01" step="0.01" placeholder="Amount received" value={receiptForm.amount_received} onChange={e=>setReceiptForm({...receiptForm,amount_received:e.target.value})}/><select value={receiptForm.payment_mode} onChange={e=>setReceiptForm({...receiptForm,payment_mode:e.target.value})}>{['cash','upi','bank_transfer','card','cheque','other'].map(x=><option key={x}>{x}</option>)}</select><input placeholder="Transaction reference" value={receiptForm.transaction_reference} onChange={e=>setReceiptForm({...receiptForm,transaction_reference:e.target.value})}/><button disabled={busy}>Record receipt</button></form>
         <form onSubmit={allocate}><h3>Allocate receipt</h3><select required value={allocationForm.payment_id} onChange={e=>setAllocationForm({...allocationForm,payment_id:e.target.value})}><option value="">Choose receipt</option>{payments.filter(p=>{const a=admissions.find(x=>x.id===p.admission_id);return a&&a.status!=='cancelled'}).map(p=><option key={p.id} value={p.id}>{p.receipt_number} — {p.amount_received}</option>)}</select><select required value={allocationForm.fee_due_id} onChange={e=>setAllocationForm({...allocationForm,fee_due_id:e.target.value})}><option value="">Choose installment</option>{dues.filter(d=>{const a=admissions.find(x=>x.id===d.admission_id);return a&&a.status!=='cancelled'&&Number(d.balance_amount)>0}).map(d=><option key={d.fee_due_id} value={d.fee_due_id}>{admissions.find(a=>a.id===d.admission_id)?.admission_number} / #{d.installment_number} / balance {d.balance_amount}</option>)}</select><input required type="number" min="0.01" step="0.01" placeholder="Amount" value={allocationForm.amount} onChange={e=>setAllocationForm({...allocationForm,amount:e.target.value})}/><button disabled={busy}>Allocate payment</button></form></div></section>
       <section className="admission-panel"><h2>Receipt corrections</h2><form className="admission-grid" onSubmit={recordReceiptCorrection}><select required value={correctionForm.payment_id} onChange={e=>setCorrectionForm({...correctionForm,payment_id:e.target.value})}><option value="">Choose original receipt</option>{payments.map(p=><option key={p.id} value={p.id}>{p.receipt_number}</option>)}</select><select value={correctionForm.correction_type} onChange={e=>setCorrectionForm({...correctionForm,correction_type:e.target.value})}><option value="data_correction">Data correction</option><option value="void_evidence">Void evidence</option><option value="refund_evidence">Refund evidence</option></select><input required placeholder="Reason" value={correctionForm.reason} onChange={e=>setCorrectionForm({...correctionForm,reason:e.target.value})}/><input placeholder="Replacement receipt ID (optional)" value={correctionForm.replacement_payment_id} onChange={e=>setCorrectionForm({...correctionForm,replacement_payment_id:e.target.value})}/><textarea aria-label="Correction details JSON" value={correctionForm.details} onChange={e=>setCorrectionForm({...correctionForm,details:e.target.value})}/><button disabled={busy}>Record correction event</button></form><p className="admission-note">This appends an audit event only; it never edits the receipt or records a cash refund.</p></section>
-      <section className="admission-panel"><h2>Admissions</h2><div className="admission-table-wrap"><table><thead><tr><th>Admission</th><th>Student</th><th>Course</th><th>Net fee</th><th>Status</th><th>Action</th></tr></thead><tbody>{admissions.map(a=><tr key={a.id}><td>{a.admission_number}</td><td>{a.students?.full_name||a.student_id}</td><td>{a.courses?.course_name||a.course_id}</td><td>{a.net_fee}</td><td>{a.status}</td><td>{a.status==='active'&&<button className="admission-quiet" onClick={()=>setCancelForm({admission_id:a.id,reason:''})}>Cancel</button>}</td></tr>)}</tbody></table></div>{cancelForm.admission_id&&<form className="admission-inline-form" onSubmit={cancelAdmission}><strong>Confirm cancellation</strong><input required placeholder="Cancellation reason" value={cancelForm.reason} onChange={e=>setCancelForm({...cancelForm,reason:e.target.value})}/><button disabled={busy}>Cancel admission</button><button type="button" className="admission-quiet" onClick={()=>setCancelForm({admission_id:'',reason:''})}>Keep active</button></form>}</section>
+      <section className="admission-panel admission-export-panel"><div className="admission-export-heading"><div><h2>Admissions</h2><p className="admission-note">Export the admission register and fee summary. Excel also includes receipts and payment allocations.</p></div><div className="admission-export-actions"><button type="button" className="admission-quiet" onClick={exportAdmissionCsv}>Export CSV</button><button type="button" className="admission-export-primary" onClick={exportAdmissionWorkbook}>Export Excel (.xlsx)</button></div></div><div className="admission-table-wrap"><table><thead><tr><th>Admission</th><th>Student</th><th>Course</th><th>Net fee</th><th>Status</th><th>Action</th></tr></thead><tbody>{admissions.map(a=><tr key={a.id}><td>{a.admission_number}</td><td>{a.students?.full_name||a.student_id}</td><td>{a.courses?.course_name||a.course_id}</td><td>{a.net_fee}</td><td>{a.status}</td><td>{a.status==='active'&&<button className="admission-quiet" onClick={()=>setCancelForm({admission_id:a.id,reason:''})}>Cancel</button>}</td></tr>)}</tbody></table></div>{cancelForm.admission_id&&<form className="admission-inline-form" onSubmit={cancelAdmission}><strong>Confirm cancellation</strong><input required placeholder="Cancellation reason" value={cancelForm.reason} onChange={e=>setCancelForm({...cancelForm,reason:e.target.value})}/><button disabled={busy}>Cancel admission</button><button type="button" className="admission-quiet" onClick={()=>setCancelForm({admission_id:'',reason:''})}>Keep active</button></form>}</section>
       <section className="admission-panel"><h2>Allocation ledger</h2><div className="admission-table-wrap"><table><thead><tr><th>Entry</th><th>Receipt</th><th>Amount</th><th>Reason</th><th>Action</th></tr></thead><tbody>{allocations.map(x=><tr key={x.id}><td>{x.entry_type}</td><td>{payments.find(p=>p.id===x.payment_id)?.receipt_number||x.payment_id}</td><td>{x.amount_allocated}</td><td>{x.reversal_reason||x.entry_note||'—'}</td><td>{x.entry_type==='allocation'&&<button className="admission-quiet" disabled={busy} onClick={()=>correctAllocation(x.id)}>Correct</button>}</td></tr>)}</tbody></table></div></section>
     </> : <>
       <section className="admission-panel"><h2>Admission history</h2><div className="admission-table-wrap"><table><thead><tr><th>Admission</th><th>Course</th><th>Date</th><th>Net fee</th><th>Status</th></tr></thead><tbody>{admissions.map(a=><tr key={a.id}><td>{a.admission_number}</td><td>{a.courses?.course_name||'—'}</td><td>{a.admission_date}</td><td>{a.net_fee}</td><td>{a.status}</td></tr>)}</tbody></table></div></section>
