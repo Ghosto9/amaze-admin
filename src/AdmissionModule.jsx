@@ -4,7 +4,7 @@ import './admission.css';
 
 const emptySchedule = [{ installment_number: 1, amount_due: '', due_date: '', installment_label: 'Installment 1' }];
 
-export default function AdmissionModule({ supabase, session, onSignOut, onDashboard, onAttendance }) {
+export default function AdmissionModule({ supabase, session, onSignOut, embedded = false }) {
   const isAdmin = session?.user?.app_metadata?.role === 'admin';
   const isStudent = session?.user?.app_metadata?.role === 'student';
   const [students, setStudents] = useState([]);
@@ -268,7 +268,7 @@ export default function AdmissionModule({ supabase, session, onSignOut, onDashbo
   const visibleDues = dues.filter(x => myAdmissionIds.has(x.admission_id));
   const visibleAllocations = allocations.filter(x => myAdmissionIds.has(x.admission_id));
   return <main className="admission-page">
-    <header className="admission-header"><div><span className="admission-eyebrow">AMAZE ADMISSION</span><h1>{isAdmin ? 'Admission management' : 'My admissions'}</h1><p>{isAdmin ? 'Student, course, fee and receipt records' : 'Your course, fee schedule and receipt history'}</p></div><div className="admission-header-actions">{isAdmin && <nav className="admission-workspace-nav" aria-label="Admin workspaces"><button type="button" className="admission-nav-button" onClick={onDashboard}>Dashboard</button><button type="button" className="admission-nav-button active" aria-current="page">Admission</button><button type="button" className="admission-nav-button" onClick={onAttendance}>Attendance</button></nav>}<button className="admission-quiet" onClick={onSignOut}>Sign out</button></div></header>
+    <header className="admission-header"><div><span className="admission-eyebrow">AMAZE ADMISSION</span><h1>{isAdmin ? 'Admission management' : 'My admissions'}</h1><p>{isAdmin ? 'Student, course, fee and receipt records' : 'Your course, fee schedule and receipt history'}</p></div><div className="admission-header-actions">{isAdmin && <nav className="admission-workspace-nav" aria-label="Admin workspaces"><button type="button" className="admission-nav-button" onClick={onDashboard}>Dashboard</button><button type="button" className="admission-nav-button active" aria-current="page">Admission</button><button type="button" className="admission-nav-button" onClick={onAttendance}>Attendance</button></nav>}<button className="admission-quiet" onClick={onSignOut}>Sign out</button></div></header>}
     {error && <div className="admission-alert error" role="alert">{error}</div>}{notice && <div className="admission-alert success" role="status">{notice}</div>}
     {isAdmin ? <>
       <section className="admission-panel"><h2>Students and courses</h2><div className="admission-grid">
