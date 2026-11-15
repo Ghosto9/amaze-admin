@@ -43,3 +43,12 @@
 .attendance-top-scroll::-webkit-scrollbar-track{background:#edf0f2;border-radius:8px}
 .attendance-top-scroll::-webkit-scrollbar-thumb{background:#98a1a9;border:2px solid #edf0f2;border-radius:8px}
 .attendance-top-scroll::-webkit-scrollbar-thumb:hover{background:#737f89}
+
+
+/* Keep attendance column headings visible while the page scrolls vertically.
+   Horizontal movement is driven by the persistent scrollbar above the table. */
+.attendance-table-card{overflow:visible}
+.attendance-table-scroll{width:100%;overflow:clip;position:relative}
+.attendance-table-scroll .attendance-records{transform:translateX(var(--attendance-scroll-offset,0px));will-change:transform}
+.attendance-records thead th{position:sticky;top:0;z-index:5;background:#fafbfc}
+.attendance-records thead .staff-col,.attendance-records thead .date-col{z-index:6;background:#fafbfc}
