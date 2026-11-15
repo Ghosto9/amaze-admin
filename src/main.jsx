@@ -88,7 +88,8 @@ function App() {
   const isStaff = role === 'staff';
   const isAccounts = role === 'accounts';
   const isStudent = role === 'student';
-  const [showAdmissions, setShowAdmissions] = useState(false);
+  // Admin landing order: Admission first, Attendance second.
+  const [showAdmissions, setShowAdmissions] = useState(true);
   const attendanceTopScrollRef = useRef(null);
   const attendanceTableScrollRef = useRef(null);
   const [attendanceScrollWidth, setAttendanceScrollWidth] = useState(0);
