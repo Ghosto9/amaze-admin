@@ -165,7 +165,7 @@ export default function AdmissionModule({ supabase, session, onSignOut, onBack }
   function exportAdmissionCsv() {
     try {
       const csv = XLSX.utils.sheet_to_csv(XLSX.utils.json_to_sheet(admissionExportRows()));
-      const blob = new Blob([ '\\uFEFF', csv ], { type: 'text/csv;charset=utf-8;' });
+      const blob = new Blob([ '\uFEFF', csv ], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
