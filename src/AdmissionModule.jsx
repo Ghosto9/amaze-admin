@@ -4,7 +4,7 @@ import './admission.css';
 
 function AmazeAdmissionBrand() {
   return <div className="admission-brand" aria-label="Amaze Coding Solutions">
-    <img src="/amaze-logo.svg" alt="Amaze logo" />
+    <img src="/amaze-logo-4x.png" alt="Amaze logo" />
     <span><strong>Amaze</strong><small>coding solutions</small></span>
   </div>;
 }
