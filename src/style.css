@@ -16,3 +16,21 @@
 
 /* Keep the admin Excel export readable without affecting leave-review actions. */
 .export-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-shrink:0}.export-button{min-height:42px;white-space:nowrap;justify-content:center}@media(max-width:600px){.page-heading{flex-wrap:wrap}.export-actions{width:100%;justify-content:flex-start}.export-button{min-height:40px}}
+
+
+/* Attendance table: keep staff/date identity visible during horizontal scrolling. */
+.attendance-table-scroll{max-width:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-gutter:stable;isolation:isolate}
+.attendance-records{width:max-content;min-width:100%;border-collapse:separate;border-spacing:0}
+.attendance-records th,.attendance-records td{background:#fff}
+.attendance-records thead th{position:relative;z-index:1;background:#fafbfc}
+.attendance-records .staff-col,.attendance-records .date-col{position:sticky;background:#fff;z-index:2;box-shadow:1px 0 0 #e8ecef}
+.attendance-records thead .staff-col,.attendance-records thead .date-col{z-index:4;background:#fafbfc}
+.attendance-records.is-admin .staff-col{left:0;width:180px;min-width:180px;max-width:180px}
+.attendance-records.is-admin .date-col{left:180px;width:140px;min-width:140px}
+.attendance-records.is-staff .date-col{left:0;width:140px;min-width:140px}
+.attendance-table-card .table-heading{position:relative}
+@media(max-width:600px){
+  .attendance-records.is-admin .staff-col{width:145px;min-width:145px;max-width:145px}
+  .attendance-records.is-admin .date-col{left:145px;width:125px;min-width:125px}
+  .attendance-records.is-staff .date-col{width:125px;min-width:125px}
+}
