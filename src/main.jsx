@@ -389,9 +389,9 @@ function App() {
         <section className="table-card dashboard-role-panel">
           <div className="table-heading"><div><h2><UserPlus size={17} /> Add staff account</h2><p>Create a secure Staff login. The account is assigned the Staff role by the server.</p></div></div>
           <form className="staff-create-form" onSubmit={createStaff}>
-            <label>Staff full name<input required maxLength={120} value={staffForm.full_name} onChange={e => setStaffForm({...staffForm, full_name:e.target.value})} placeholder="Full name" /></label>
-            <label>Staff email<input required type="email" maxLength={254} value={staffForm.email} onChange={e => setStaffForm({...staffForm, email:e.target.value})} placeholder="staff@example.com" /></label>
-            <label>Temporary password<input required type="password" minLength={12} value={staffForm.temporary_password} onChange={e => setStaffForm({...staffForm, temporary_password:e.target.value})} placeholder="At least 12 characters" /></label>
+            <label>Staff full name<input required maxLength={120} value={staffForm.full_name} onChange={e => { setError(''); setNotice(''); setStaffForm({...staffForm, full_name:e.target.value}); }} placeholder="Full name" /></label>
+            <label>Staff email<input required type="email" maxLength={254} value={staffForm.email} onChange={e => { setError(''); setNotice(''); setStaffForm({...staffForm, email:e.target.value}); }} placeholder="staff@example.com" /></label>
+            <label>Temporary password<input required type="password" minLength={12} value={staffForm.temporary_password} onChange={e => { setError(''); setNotice(''); setStaffForm({...staffForm, temporary_password:e.target.value}); }} placeholder="At least 12 characters" /></label>
             <button className="primary" disabled={busy}><UserPlus size={16} /> {busy ? 'Creating…' : 'Create staff account'}</button>
           </form>
         </section>
