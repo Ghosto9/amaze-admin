@@ -136,42 +136,73 @@ export default function AdmissionModule({ supabase, session, onSignOut, onBack }
   }
 
 
+  const ADMISSION_EXPORT_HEADERS = [
+    'Admission Number', 'Student Code', 'Student Name', 'Course Code', 'Course',
+    'Admission Date', 'Course Fee', 'Discount', 'Net Fee', 'Scheduled Fee',
+    'Paid', 'Pending Balance', 'Admission Status'
+  ];
+  const FEE_SUMMARY_HEADERS = [
+    'Admission Number', 'Student', 'Course', 'Net Fee', 'Scheduled Fee',
+    'Total Paid', 'Pending Balance', 'Next Due Date', 'Installments'
+  ];
+  const RECEIPT_HEADERS = [
+    'Receipt Number', 'Admission Number', 'Amount Received', 'Payment Date',
+    'Payment Mode', 'Transaction Reference', 'Remarks'
+  ];
+  const ALLOCATION_HEADERS = [
+    'Admission Number', 'Receipt Number', 'Entry Type', 'Amount Allocated',
+    'Fee Due ID', 'Reverses Allocation ID', 'Reason', 'Created At'
+  ];
+
   function admissionExportRows() {
     return admissions.map(a => {
-      const student = a.students?.full_name || '';
-      const course = a.courses?.course_name || '';
       const relatedDues = dues.filter(d => d.admission_id === a.id);
       const totalDue = relatedDues.reduce((sum, d) => sum + Number(d.amount_due || 0), 0);
       const totalPaid = relatedDues.reduce((sum, d) => sum + Number(d.paid_amount || 0), 0);
       const balance = relatedDues.reduce((sum, d) => sum + Number(d.balance_amount || 0), 0);
       return {
-        'Admission Number': a.admission_number,
+        'Admission Number': a.admission_number || '',
         'Student Code': a.students?.student_code || '',
-        'Student Name': student,
+        'Student Name': a.students?.full_name || '',
         'Course Code': a.courses?.course_code || '',
-        'Course': course,
-        'Admission Date': a.admission_date,
+        'Course': a.courses?.course_name || '',
+        'Admission Date': a.admission_date || '',
         'Course Fee': Number(a.course_fee || 0),
         'Discount': Number(a.discount_amount || 0),
         'Net Fee': Number(a.net_fee || 0),
         'Scheduled Fee': totalDue,
         'Paid': totalPaid,
         'Pending Balance': balance,
-        'Admission Status': a.status
+        'Admission Status': a.status || ''
       };
     });
   }
 
+  function rowsToSheet(headers, rows) {
+    const sheet = XLSX.utils.aoa_to_sheet([headers]);
+    if (rows.length) {
+      XLSX.utils.sheet_add_json(sheet, rows, { header: headers, skipHeader: true, origin: 'A2' });
+    }
+    return sheet;
+  }
+
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    // Delay revocation so browsers finish consuming the download URL.
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   function exportAdmissionCsv() {
     try {
-      const csv = XLSX.utils.sheet_to_csv(XLSX.utils.json_to_sheet(admissionExportRows()));
-      const blob = new Blob([ '\uFEFF', csv ], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'amaze-admission-register.csv';
-      link.click();
-      URL.revokeObjectURL(url);
+      const csv = XLSX.utils.sheet_to_csv(rowsToSheet(ADMISSION_EXPORT_HEADERS, admissionExportRows()));
+      // UTF-8 BOM is emitted as a single character, not as a separately encoded byte sequence.
+      downloadBlob(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }), 'amaze-admission-register.csv');
     } catch (e) {
       setError(e?.message || 'CSV export failed.');
     }
@@ -180,7 +211,7 @@ export default function AdmissionModule({ supabase, session, onSignOut, onBack }
   function exportAdmissionWorkbook() {
     try {
       const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(admissionExportRows()), 'Admission Register');
+      XLSX.utils.book_append_sheet(workbook, rowsToSheet(ADMISSION_EXPORT_HEADERS, admissionExportRows()), 'Admission Register');
 
       const feeSummary = admissions.map(a => {
         const relatedDues = dues.filter(d => d.admission_id === a.id);
@@ -189,7 +220,7 @@ export default function AdmissionModule({ supabase, session, onSignOut, onBack }
         const balance = relatedDues.reduce((sum, d) => sum + Number(d.balance_amount || 0), 0);
         const nextDue = relatedDues.filter(d => Number(d.balance_amount || 0) > 0 && d.due_date).map(d => d.due_date).sort()[0] || '';
         return {
-          'Admission Number': a.admission_number,
+          'Admission Number': a.admission_number || '',
           'Student': a.students?.full_name || '',
           'Course': a.courses?.course_name || '',
           'Net Fee': Number(a.net_fee || 0),
@@ -200,30 +231,30 @@ export default function AdmissionModule({ supabase, session, onSignOut, onBack }
           'Installments': relatedDues.length
         };
       });
-      XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(feeSummary), 'Fee Summary');
+      XLSX.utils.book_append_sheet(workbook, rowsToSheet(FEE_SUMMARY_HEADERS, feeSummary), 'Fee Summary');
 
       const receiptRows = payments.map(p => ({
-        'Receipt Number': p.receipt_number,
+        'Receipt Number': p.receipt_number || '',
         'Admission Number': admissions.find(a => a.id === p.admission_id)?.admission_number || '',
         'Amount Received': Number(p.amount_received || 0),
-        'Payment Date': p.payment_date,
-        'Payment Mode': p.payment_mode,
+        'Payment Date': p.payment_date || '',
+        'Payment Mode': p.payment_mode || '',
         'Transaction Reference': p.transaction_reference || '',
         'Remarks': p.remarks || ''
       }));
-      XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(receiptRows), 'Receipts');
+      XLSX.utils.book_append_sheet(workbook, rowsToSheet(RECEIPT_HEADERS, receiptRows), 'Receipts');
 
       const allocationRows = allocations.map(x => ({
         'Admission Number': admissions.find(a => a.id === x.admission_id)?.admission_number || '',
         'Receipt Number': payments.find(p => p.id === x.payment_id)?.receipt_number || '',
-        'Entry Type': x.entry_type,
+        'Entry Type': x.entry_type || '',
         'Amount Allocated': Number(x.amount_allocated || 0),
-        'Fee Due ID': x.fee_due_id,
+        'Fee Due ID': x.fee_due_id || '',
         'Reverses Allocation ID': x.reverses_allocation_id || '',
         'Reason': x.reversal_reason || x.entry_note || '',
-        'Created At': x.created_at
+        'Created At': x.created_at || ''
       }));
-      XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(allocationRows), 'Payment Allocations');
+      XLSX.utils.book_append_sheet(workbook, rowsToSheet(ALLOCATION_HEADERS, allocationRows), 'Payment Allocations');
       XLSX.writeFile(workbook, 'amaze-admission-finance-report.xlsx');
     } catch (e) {
       setError(e?.message || 'Excel export failed.');
