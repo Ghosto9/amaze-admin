@@ -10,6 +10,17 @@ const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 const supabase = url && key ? createClient(url, key) : null;
 
+function AmazeBrand({ compact = false }) {
+  return <span className={`amaze-brand ${compact ? 'compact' : ''}`} aria-label="Amaze Coding Solutions — Build Your Career Here">
+    <svg className="amaze-brand-symbol" viewBox="0 0 64 64" role="img" aria-label="Amaze logo">
+      <path d="M7 46 29 8h13L20 46H7Z" fill="#12A6D6"/>
+      <path d="m27 46 15-26 15 26H43l-4-7-4 7H27Z" fill="#F59E0B"/>
+      <path d="M18 51h39" stroke="#12A6D6" strokeWidth="4" strokeLinecap="round"/>
+    </svg>
+    <span className="amaze-brand-copy"><strong>Amaze</strong><span>coding solutions</span><small>Build Your Career Here</small></span>
+  </span>;
+}
+
 function time(value) {
   if (!value) return '—';
   return new Intl.DateTimeFormat('en-GB', {
@@ -310,17 +321,10 @@ function App() {
     XLSX.writeFile(workbook, `attendance-${new Date().toISOString().slice(0, 10)}.xlsx`);
   }
 
-  if (!supabase) return <main className="setup"><div className="brand-mark"><Clock3 /></div><h1>One place to clock in.</h1><p>Add your Supabase project URL and publishable key to <code>.env</code>, then start the app. Setup steps are in the README.</p></main>;
+  if (!supabase) return <main className="setup"><AmazeBrand /><h1>One place to clock in.</h1><p>Add your Supabase project URL and publishable key to <code>.env</code>, then start the app. Setup steps are in the README.</p></main>;
 
   if (!session) return <main className="login-wrap"><section className="login-card">
-    <div className="amaze-login-brand" aria-label="Amaze Coding Solutions">
-      <svg className="amaze-logo-symbol" viewBox="0 0 64 64" role="img" aria-label="Amaze logo">
-        <path d="M7 46 29 8h13L20 46H7Z" fill="#12A6D6"/>
-        <path d="m27 46 15-26 15 26H43l-4-7-4 7H27Z" fill="#F59E0B"/>
-        <path d="M18 51h39" stroke="#12A6D6" strokeWidth="4" strokeLinecap="round"/>
-      </svg>
-      <div className="amaze-login-wordmark"><strong>Amaze</strong><span>coding solutions</span></div>
-    </div>
+    <AmazeBrand />
     <p className="eyebrow">MANAGEMENT APPLICATION</p><h1>Good day</h1><p className="subhead">Sign in to access your workspace.</p>
     <form onSubmit={signIn}>
       <label>Email<input type="email" autoComplete="username" required value={name} onChange={(event) => setName(event.target.value)} placeholder="you@company.com" /></label>
@@ -335,14 +339,14 @@ function App() {
       <div className="login-actions"><button type="button" className="forgot-password" onClick={resetPassword} disabled={busy}>Forgot password?</button></div>
       <button className="primary full" disabled={busy}>{busy ? 'Please wait…' : 'Sign in'}</button>
     </form><p className="login-foot">Use the account credentials provided by your administrator.</p>
-  </section><p className="copyright">Amaze Coding Solutions</p></main>;
+  </section><p className="copyright">Amaze Coding Solutions · Build Your Career Here</p></main>;
 
-  if (isAccounts) return <main className="admission-page"><header className="admission-header"><div><span className="admission-eyebrow">AMAZE ACCOUNTS</span><h1>Accounts workspace is being completed</h1><p>Your sign-in is recognized, but finance permissions have not yet been approved and enabled.</p></div><button className="admission-quiet" onClick={signOut}>Sign out</button></header><section className="admission-panel"><h2>Access is safely restricted</h2><p>No student, admission, receipt, fee balance, allocation or correction records are loaded for this role yet.</p></section></main>;
-  if (!isAdmin && !isStaff && !isStudent) return <main className="admission-page"><h1>Access unavailable</h1><p>Your account does not have an enabled application role. Contact the administrator.</p><button className="admission-quiet" onClick={signOut}>Sign out</button></main>;
+  if (isAccounts) return <main className="admission-page"><header className="admission-header"><div className="amaze-page-heading"><AmazeBrand compact /><span className="admission-eyebrow">AMAZE ACCOUNTS</span><h1>Accounts workspace is being completed</h1><p>Your sign-in is recognized, but finance permissions have not yet been approved and enabled.</p></div><button className="admission-quiet" onClick={signOut}>Sign out</button></header><section className="admission-panel"><h2>Access is safely restricted</h2><p>No student, admission, receipt, fee balance, allocation or correction records are loaded for this role yet.</p></section></main>;
+  if (!isAdmin && !isStaff && !isStudent) return <main className="admission-page"><AmazeBrand compact /><h1>Access unavailable</h1><p>Your account does not have an enabled application role. Contact the administrator.</p><button className="admission-quiet" onClick={signOut}>Sign out</button></main>;
   if (isStudent) return <AdmissionModule supabase={supabase} session={session} onSignOut={signOut} />;
 
   return <main className="app-shell">
-    <header className="topbar"><a className="wordmark" href="#"><span className="brand-mark small"><Clock3 /></span> <span>Amaze</span></a><div className="user-menu">{isAdmin && <><button type="button" className={activeView === 'dashboard' ? 'primary' : 'secondary'} onClick={() => setActiveView('dashboard')}>Dashboard</button><button type="button" className={activeView === 'admission' ? 'primary' : 'secondary'} onClick={() => setActiveView('admission')}>Admission</button><button type="button" className={activeView === 'attendance' ? 'primary' : 'secondary'} onClick={() => setActiveView('attendance')}>Attendance</button></>}<span className="avatar">{(session.user.user_metadata?.full_name || session.user.email || 'S')[0].toUpperCase()}</span><span className="user-email">{session.user.user_metadata?.full_name || session.user.email}</span><button type="button" className="icon-button" onClick={signOut} disabled={busy} aria-label="Sign out" title="Sign out">{busy ? <span aria-hidden="true">…</span> : <LogOut size={18} />}</button></div></header>
+    <header className="topbar"><a className="wordmark" href="#" aria-label="Amaze Coding Solutions home"><AmazeBrand compact /></a><div className="user-menu">{isAdmin && <><button type="button" className={activeView === 'dashboard' ? 'primary' : 'secondary'} onClick={() => setActiveView('dashboard')}>Dashboard</button><button type="button" className={activeView === 'admission' ? 'primary' : 'secondary'} onClick={() => setActiveView('admission')}>Admission</button><button type="button" className={activeView === 'attendance' ? 'primary' : 'secondary'} onClick={() => setActiveView('attendance')}>Attendance</button></>}<span className="avatar">{(session.user.user_metadata?.full_name || session.user.email || 'S')[0].toUpperCase()}</span><span className="user-email">{session.user.user_metadata?.full_name || session.user.email}</span><button type="button" className="icon-button" onClick={signOut} disabled={busy} aria-label="Sign out" title="Sign out">{busy ? <span aria-hidden="true">…</span> : <LogOut size={18} />}</button></div></header>
     <section className="content">
       {isAdmin && activeView === 'admin' ? <>
         <div className="page-heading"><div><p className="eyebrow">ADMIN CONTROL CENTRE</p><h1>Admin Dashboard</h1><p className="subhead">Manage staff, attendance and institute operations from one place.</p></div><button className="secondary" onClick={() => setActiveView('dashboard')}>Back to all dashboards</button></div>
