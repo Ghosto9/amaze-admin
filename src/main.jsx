@@ -399,12 +399,7 @@ function App() {
           <button type="button" className="admin-dashboard-card" onClick={() => setActiveView('admin')}><span className="dashboard-card-icon"><LayoutDashboard size={22} /></span><span className="dashboard-card-title">Admin Dashboard</span><span className="dashboard-card-description">Staff, attendance, students, admissions and institute administration.</span><span className="dashboard-card-link">Open Admin Dashboard →</span></button>
           <button type="button" className="admin-dashboard-card" onClick={() => setActiveView('accounts')}><span className="dashboard-card-icon"><Wallet size={22} /></span><span className="dashboard-card-title">Accounts Dashboard</span><span className="dashboard-card-description">Accounts and finance workspace.</span><span className="dashboard-card-link">Open Accounts Dashboard →</span></button>
         </div>
-        <div className="dashboard-quick-actions">
-          <button type="button" className="primary" onClick={() => setActiveView('staff')}><UserPlus size={17} /> Add staff</button>
-          <button type="button" className="secondary" onClick={() => setActiveView('attendance')}><CalendarCheck size={17} /> Manage attendance</button>
-          <button type="button" className="secondary" onClick={() => setActiveView('admission')}><GraduationCap size={17} /> Admission</button>
-        </div>
-        <div className="stats dashboard-stats"><article className="stat-card"><span className="stat-icon"><UsersRound size={18} /></span><div><p className="stat-value">{todaysCount}</p><p className="stat-label">Team clock-ins today</p></div></article><article className="stat-card"><span className="stat-icon"><CalendarDays size={18} /></span><div><p className="stat-value">{leaveRows.filter((item) => item.status === 'pending').length}</p><p className="stat-label">Pending leave requests</p></div></article><article className="stat-card"><span className="stat-icon"><Clock3 size={18} /></span><div><p className="stat-value">{rows.length}</p><p className="stat-label">Attendance records loaded</p></div></article></div>
+
       </> : <>
       <div className="page-heading"><div><p className="eyebrow">{new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).format(now)}</p><h1>{isAdmin ? 'Team attendance' : 'Your attendance'}</h1><p className="subhead">Keep your workday on record.</p></div>{isAdmin && <div className="export-actions"><button className="secondary export-button" onClick={exportXlsx}><ArrowDownToLine size={17} /> Export Excel (.xlsx)</button></div>}</div>
       {error && <p className="message error">{error}</p>}{notice && <p className="message success">{notice}</p>}
