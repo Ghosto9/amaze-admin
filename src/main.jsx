@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createClient } from '@supabase/supabase-js';
 import * as XLSX from 'xlsx';
-import { ArrowDownToLine, CalendarDays, Check, Clock3, LogOut, UsersRound, X } from 'lucide-react';
+import { ArrowDownToLine, CalendarDays, CalendarCheck, Check, Clock3, GraduationCap, LayoutDashboard, LogOut, UsersRound, X } from 'lucide-react';
 import './style.css';
 import AdmissionModule from './AdmissionModule.jsx';
 
@@ -88,8 +88,8 @@ function App() {
   const isStaff = role === 'staff';
   const isAccounts = role === 'accounts';
   const isStudent = role === 'student';
-  // Admin landing order: Admission first, Attendance second.
-  const [showAdmissions, setShowAdmissions] = useState(true);
+  // Admin landing page is the Dashboard; Admission and Attendance are separate workspaces.
+  const [activeView, setActiveView] = useState('dashboard');
   const attendanceTopScrollRef = useRef(null);
   const attendanceTableScrollRef = useRef(null);
   const [attendanceScrollWidth, setAttendanceScrollWidth] = useState(0);
@@ -283,11 +283,22 @@ function App() {
   if (isAccounts) return <main className="admission-page"><header className="admission-header"><div><span className="admission-eyebrow">AMAZE ACCOUNTS</span><h1>Accounts workspace is being completed</h1><p>Your sign-in is recognized, but finance permissions have not yet been approved and enabled.</p></div><button className="admission-quiet" onClick={signOut}>Sign out</button></header><section className="admission-panel"><h2>Access is safely restricted</h2><p>No student, admission, receipt, fee balance, allocation or correction records are loaded for this role yet.</p></section></main>;
   if (!isAdmin && !isStaff && !isStudent) return <main className="admission-page"><h1>Access unavailable</h1><p>Your account does not have an enabled application role. Contact the administrator.</p><button className="admission-quiet" onClick={signOut}>Sign out</button></main>;
   if (isStudent) return <AdmissionModule supabase={supabase} session={session} onSignOut={signOut} />;
-  if (isAdmin && showAdmissions) return <AdmissionModule supabase={supabase} session={session} onBack={() => setShowAdmissions(false)} onSignOut={signOut} />;
+  if (isAdmin && activeView === 'admission') return <AdmissionModule supabase={supabase} session={session} onBack={() => setActiveView('dashboard')} onSignOut={signOut} />;
 
   return <main className="app-shell">
-    <header className="topbar"><a className="wordmark" href="#"><span className="brand-mark small"><Clock3 /></span> <span>Attendance</span></a><div className="user-menu">{isAdmin && <button type="button" className="secondary" onClick={() => setShowAdmissions(true)}>Admissions</button>}<span className="avatar">{(session.user.user_metadata?.full_name || session.user.email || 'S')[0].toUpperCase()}</span><span className="user-email">{session.user.user_metadata?.full_name || session.user.email}</span><button type="button" className="icon-button" onClick={signOut} disabled={busy} aria-label="Sign out" title="Sign out">{busy ? <span aria-hidden="true">…</span> : <LogOut size={18} />}</button></div></header>
+    <header className="topbar"><a className="wordmark" href="#"><span className="brand-mark small"><Clock3 /></span> <span>Amaze</span></a><div className="user-menu">{isAdmin && <><button type="button" className={activeView === 'dashboard' ? 'primary' : 'secondary'} onClick={() => setActiveView('dashboard')}>Dashboard</button><button type="button" className={activeView === 'admission' ? 'primary' : 'secondary'} onClick={() => setActiveView('admission')}>Admission</button><button type="button" className={activeView === 'attendance' ? 'primary' : 'secondary'} onClick={() => setActiveView('attendance')}>Attendance</button></>}<span className="avatar">{(session.user.user_metadata?.full_name || session.user.email || 'S')[0].toUpperCase()}</span><span className="user-email">{session.user.user_metadata?.full_name || session.user.email}</span><button type="button" className="icon-button" onClick={signOut} disabled={busy} aria-label="Sign out" title="Sign out">{busy ? <span aria-hidden="true">…</span> : <LogOut size={18} />}</button></div></header>
     <section className="content">
+      {isAdmin && activeView === 'dashboard' ? <>
+        <div className="page-heading"><div><p className="eyebrow">ADMIN OVERVIEW</p><h1>Dashboard</h1><p className="subhead">A central view of your institute operations.</p></div></div>
+        {error && <p className="message error">{error}</p>}{notice && <p className="message success">{notice}</p>}
+        <div className="admin-dashboard-grid">
+          <button type="button" className="admin-dashboard-card" onClick={() => setActiveView('admission')}><span className="dashboard-card-icon"><GraduationCap size={22} /></span><span className="dashboard-card-title">Admission</span><span className="dashboard-card-description">Student registration, courses, admissions, fees, receipts and payment records.</span><span className="dashboard-card-link">Open Admission →</span></button>
+          <button type="button" className="admin-dashboard-card" onClick={() => setActiveView('attendance')}><span className="dashboard-card-icon"><CalendarCheck size={22} /></span><span className="dashboard-card-title">Attendance</span><span className="dashboard-card-description">Team clock-in/out, leave requests and attendance history.</span><span className="dashboard-card-link">Open Attendance →</span></button>
+          <article className="admin-dashboard-card dashboard-info-card"><span className="dashboard-card-icon"><UsersRound size={22} /></span><span className="dashboard-card-title">Staff Management</span><span className="dashboard-card-description">Staff account creation and role administration are not yet available in this workspace.</span><span className="dashboard-card-note">Not implemented</span></article>
+          <article className="admin-dashboard-card dashboard-info-card"><span className="dashboard-card-icon"><LayoutDashboard size={22} /></span><span className="dashboard-card-title">Institute overview</span><span className="dashboard-card-description">Attendance and leave summaries from the current attendance records.</span><span className="dashboard-card-note">Live attendance data</span></article>
+        </div>
+        <div className="stats dashboard-stats"><article className="stat-card"><span className="stat-icon"><UsersRound size={18} /></span><div><p className="stat-value">{todaysCount}</p><p className="stat-label">Team clock-ins today</p></div></article><article className="stat-card"><span className="stat-icon"><CalendarDays size={18} /></span><div><p className="stat-value">{leaveRows.filter((item) => item.status === 'pending').length}</p><p className="stat-label">Pending leave requests</p></div></article><article className="stat-card"><span className="stat-icon"><Clock3 size={18} /></span><div><p className="stat-value">{rows.length}</p><p className="stat-label">Attendance records loaded</p></div></article></div>
+      </> : <>
       <div className="page-heading"><div><p className="eyebrow">{new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).format(now)}</p><h1>{isAdmin ? 'Team attendance' : 'Your attendance'}</h1><p className="subhead">Keep your workday on record.</p></div>{isAdmin && <div className="export-actions"><button className="secondary export-button" onClick={exportXlsx}><ArrowDownToLine size={17} /> Export Excel (.xlsx)</button></div>}</div>
       {error && <p className="message error">{error}</p>}{notice && <p className="message success">{notice}</p>}
       <section className="hero-card"><div><span className="status-pill"><span className="status-dot" />{ownActive ? 'Currently clocked in' : 'Not clocked in'}</span><p className="live-time">{timeOnly(now)}</p><p className="subhead">{ownActive ? `Net work time today: ${durationLabel(workedMilliseconds(ownActiveRow, now))}` : 'Ready to start your shift?'}</p></div><div className="clock-actions">{ownActive ? <button className="primary clock-button" disabled={busy} onClick={clockOut}>Clock out <LogOut size={18} /></button> : <button className="primary clock-button" disabled={busy} onClick={clockIn}>Clock in <Clock3 size={18} /></button>}</div></section>
@@ -312,6 +323,7 @@ function App() {
       </section>
       <section className="table-card attendance-table-card"><div className="table-heading"><div><h2>{isAdmin ? 'Recent team activity' : 'Recent shifts'}</h2><p>{isAdmin ? 'Latest clock-ins from your team' : 'Your latest clock-in and clock-out times'}</p></div><span className="record-count">{rows.length} records</span></div><div className="attendance-top-scroll" ref={attendanceTopScrollRef} onScroll={syncAttendanceScroll} role="region" aria-label="Attendance table horizontal scroll"><div style={{ width: attendanceScrollWidth, height: 1 }} /></div><div className="attendance-table-scroll" ref={attendanceTableScrollRef}><table className={`attendance-records ${isAdmin ? 'is-admin' : 'is-staff'}`}><thead><tr>{isAdmin && <th className="staff-col">STAFF MEMBER</th>}<th className="date-col">DATE</th><th>CLOCK IN</th><th>CLOCK OUT</th><th>TOTAL ATTENDANCE</th><th>NET WORKING HOURS</th><th>STATUS</th></tr></thead><tbody>{rows.length === 0 ? <tr><td className="empty" colSpan={isAdmin ? 7 : 6}>No attendance records yet.</td></tr> : rows.map((row) => <tr key={row.id}>{isAdmin && <td className="staff-col"><span className="person"><span className="avatar tiny">{(row.staff_name || '?')[0].toUpperCase()}</span>{row.staff_name}</span></td>}<td className="date-col">{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(row.clock_in))}</td><td>{time(row.clock_in)}</td><td>{time(row.clock_out)}</td><td>{durationLabel(Math.max(0, (row.clock_out ? new Date(row.clock_out).getTime() : now.getTime()) - new Date(row.clock_in).getTime()))}</td><td className="hours-cell">{durationLabel(workedMilliseconds(row, now))}</td><td><span className={`row-status ${row.clock_out ? 'complete' : 'working'}`}><span />{row.clock_out ? 'Complete' : 'Working'}</span></td></tr>)}</tbody></table></div></section>
       <p className="privacy-note">Times are saved in your team attendance log.</p>
+      </>}
     </section>
   </main>;
 }
