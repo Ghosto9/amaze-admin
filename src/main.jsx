@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createClient } from '@supabase/supabase-js';
 import * as XLSX from 'xlsx';
@@ -97,6 +97,33 @@ function App() {
   const isAccounts = role === 'accounts';
   const isStudent = role === 'student';
   const [showAdmissions, setShowAdmissions] = useState(false);
+  const attendanceTopScrollRef = useRef(null);
+  const attendanceTableScrollRef = useRef(null);
+  const [attendanceScrollWidth, setAttendanceScrollWidth] = useState(0);
+
+  useEffect(() => {
+    const top = attendanceTopScrollRef.current;
+    const table = attendanceTableScrollRef.current;
+    if (!top || !table) return undefined;
+
+    const measure = () => setAttendanceScrollWidth(table.scrollWidth);
+    measure();
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    observer?.observe(table);
+    window.addEventListener('resize', measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [rows, isAdmin, isStaff]);
+
+  function syncAttendanceScroll(source) {
+    const top = attendanceTopScrollRef.current;
+    const table = attendanceTableScrollRef.current;
+    if (!top || !table) return;
+    if (source === 'top' && table.scrollLeft !== top.scrollLeft) table.scrollLeft = top.scrollLeft;
+    if (source === 'table' && top.scrollLeft !== table.scrollLeft) top.scrollLeft = table.scrollLeft;
+  }
 
   useEffect(() => {
     if (!supabase) return;
@@ -336,7 +363,7 @@ function App() {
           </tr>)}
         </tbody></table></div>
       </section>
-      <section className="table-card attendance-table-card"><div className="table-heading"><div><h2>{isAdmin ? 'Recent team activity' : 'Recent shifts'}</h2><p>{isAdmin ? 'Latest clock-ins from your team' : 'Your latest clock-in and clock-out times'}</p></div><span className="record-count">{rows.length} records</span></div><div className="table-scroll attendance-table-scroll"><table className={`attendance-records ${isAdmin ? 'is-admin' : 'is-staff'}`}><thead><tr>{isAdmin && <th className="staff-col">STAFF MEMBER</th>}<th className="date-col">DATE</th><th>CLOCK IN</th><th>LUNCH OUT</th><th>LUNCH IN</th><th>CLOCK OUT</th><th>TOTAL ATTENDANCE</th><th>LUNCH DURATION</th><th>NET WORKING HOURS</th><th>STATUS</th></tr></thead><tbody>{rows.length === 0 ? <tr><td className="empty" colSpan={isAdmin ? 10 : 9}>No attendance records yet.</td></tr> : rows.map((row) => <tr key={row.id}>{isAdmin && <td className="staff-col"><span className="person"><span className="avatar tiny">{(row.staff_name || '?')[0].toUpperCase()}</span>{row.staff_name}</span></td>}<td className="date-col">{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(row.clock_in))}</td><td>{time(row.clock_in)}</td><td>{time(row.lunch_start)}</td><td>{time(row.lunch_end)}</td><td>{time(row.clock_out)}</td><td>{durationLabel(Math.max(0, (row.clock_out ? new Date(row.clock_out).getTime() : now.getTime()) - new Date(row.clock_in).getTime()))}</td><td>{row.lunch_start ? durationLabel(lunchMilliseconds(row, row.clock_out ? new Date(row.clock_out) : now)) : 'Not recorded'}</td><td className="hours-cell">{durationLabel(workedMilliseconds(row, now))}</td><td><span className={`row-status ${row.clock_out ? 'complete' : 'working'}`}><span />{row.clock_out ? 'Complete' : row.lunch_start && !row.lunch_end ? 'On lunch' : 'Working'}</span></td></tr>)}</tbody></table></div></section>
+      <section className="table-card attendance-table-card"><div className="table-heading"><div><h2>{isAdmin ? 'Recent team activity' : 'Recent shifts'}</h2><p>{isAdmin ? 'Latest clock-ins from your team' : 'Your latest clock-in and clock-out times'}</p></div><span className="record-count">{rows.length} records</span></div><div className="attendance-top-scroll" ref={attendanceTopScrollRef} onScroll={() => syncAttendanceScroll('top')} role="region" aria-label="Attendance table horizontal scroll"><div style={{ width: attendanceScrollWidth, height: 1 }} /></div><div className="table-scroll attendance-table-scroll" ref={attendanceTableScrollRef} onScroll={() => syncAttendanceScroll('table')}><table className={`attendance-records ${isAdmin ? 'is-admin' : 'is-staff'}`}><thead><tr>{isAdmin && <th className="staff-col">STAFF MEMBER</th>}<th className="date-col">DATE</th><th>CLOCK IN</th><th>LUNCH OUT</th><th>LUNCH IN</th><th>CLOCK OUT</th><th>TOTAL ATTENDANCE</th><th>LUNCH DURATION</th><th>NET WORKING HOURS</th><th>STATUS</th></tr></thead><tbody>{rows.length === 0 ? <tr><td className="empty" colSpan={isAdmin ? 10 : 9}>No attendance records yet.</td></tr> : rows.map((row) => <tr key={row.id}>{isAdmin && <td className="staff-col"><span className="person"><span className="avatar tiny">{(row.staff_name || '?')[0].toUpperCase()}</span>{row.staff_name}</span></td>}<td className="date-col">{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(row.clock_in))}</td><td>{time(row.clock_in)}</td><td>{time(row.lunch_start)}</td><td>{time(row.lunch_end)}</td><td>{time(row.clock_out)}</td><td>{durationLabel(Math.max(0, (row.clock_out ? new Date(row.clock_out).getTime() : now.getTime()) - new Date(row.clock_in).getTime()))}</td><td>{row.lunch_start ? durationLabel(lunchMilliseconds(row, row.clock_out ? new Date(row.clock_out) : now)) : 'Not recorded'}</td><td className="hours-cell">{durationLabel(workedMilliseconds(row, now))}</td><td><span className={`row-status ${row.clock_out ? 'complete' : 'working'}`}><span />{row.clock_out ? 'Complete' : row.lunch_start && !row.lunch_end ? 'On lunch' : 'Working'}</span></td></tr>)}</tbody></table></div></section>
       <p className="privacy-note">Times are saved in your team attendance log.</p>
     </section>
   </main>;
