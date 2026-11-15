@@ -159,3 +159,19 @@ button.admin-dashboard-card:hover {
 .login-actions{display:flex;justify-content:flex-end;margin:0 0 14px}
 .forgot-password{border:0;background:transparent;color:#087f68;font:600 13px inherit;cursor:pointer;padding:4px 0}
 .forgot-password:disabled,.password-visibility:disabled{opacity:.55;cursor:not-allowed}
+
+/* Consistent Amaze Coding Solutions identity across every workspace */
+.amaze-brand{display:inline-flex;align-items:center;gap:13px;color:inherit;text-decoration:none;white-space:nowrap}
+.amaze-brand-symbol{width:58px;height:58px;flex:0 0 58px}
+.amaze-brand-copy{display:flex;flex-direction:column;line-height:1.02}
+.amaze-brand-copy strong{font:800 25px Manrope,sans-serif;letter-spacing:-.8px;color:#147fa8}
+.amaze-brand-copy>span{font:500 11px 'DM Sans',sans-serif;letter-spacing:1.5px;color:#64748b;margin-top:5px}
+.amaze-brand-copy small{font:700 9px 'DM Sans',sans-serif;letter-spacing:.65px;text-transform:uppercase;color:#e58a0a;margin-top:6px}
+.amaze-brand.compact{gap:9px}
+.amaze-brand.compact .amaze-brand-symbol{width:42px;height:42px;flex-basis:42px}
+.amaze-brand.compact .amaze-brand-copy strong{font-size:19px}
+.amaze-brand.compact .amaze-brand-copy>span{font-size:9px;letter-spacing:1px;margin-top:3px}
+.amaze-brand.compact .amaze-brand-copy small{font-size:7px;margin-top:4px}
+.wordmark{gap:0}
+.amaze-page-heading{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+@media(max-width:600px){.amaze-brand-symbol{width:48px;height:48px;flex-basis:48px}.amaze-brand-copy strong{font-size:22px}}
