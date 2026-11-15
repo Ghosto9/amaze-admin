@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createClient } from '@supabase/supabase-js';
 import * as XLSX from 'xlsx';
-import { ArrowDownToLine, CalendarDays, CalendarCheck, Check, Clock3, GraduationCap, LayoutDashboard, LogOut, UsersRound, X } from 'lucide-react';
+import { ArrowDownToLine, CalendarDays, CalendarCheck, Check, Clock3, GraduationCap, LayoutDashboard, LogOut, UsersRound, Wallet, UserPlus, X } from 'lucide-react';
 import './style.css';
 import AdmissionModule from './AdmissionModule.jsx';
 
@@ -93,6 +93,7 @@ function App() {
   const attendanceTopScrollRef = useRef(null);
   const attendanceTableScrollRef = useRef(null);
   const [attendanceScrollWidth, setAttendanceScrollWidth] = useState(0);
+  const [staffForm, setStaffForm] = useState({ full_name: '', email: '', temporary_password: '' });
 
   useEffect(() => {
     const top = attendanceTopScrollRef.current;
@@ -224,6 +225,31 @@ function App() {
     else { setNotice(`Leave request ${status}.`); await loadLeaveRows(); }
   }
 
+  async function createStaff(event) {
+    event.preventDefault();
+    setError('');
+    setNotice('');
+    setBusy(true);
+    const { data, error: createError } = await supabase.functions.invoke('admin-create-staff', {
+      body: {
+        full_name: staffForm.full_name.trim(),
+        email: staffForm.email.trim().toLowerCase(),
+        temporary_password: staffForm.temporary_password,
+      },
+    });
+    setBusy(false);
+    if (createError) {
+      setError(createError.message || 'Could not create staff account.');
+      return;
+    }
+    if (data?.error) {
+      setError(data.error);
+      return;
+    }
+    setNotice(`Staff account created for ${data.email}. Share the temporary password securely.`);
+    setStaffForm({ full_name: '', email: '', temporary_password: '' });
+  }
+
   const ownActive = rows.some((row) => row.user_id === session?.user?.id && !row.clock_out);
   const todaysCount = useMemo(() => rows.filter((row) => new Date(row.clock_in).toDateString() === now.toDateString()).length, [rows, now]);
 
@@ -287,14 +313,43 @@ function App() {
   return <main className="app-shell">
     <header className="topbar"><a className="wordmark" href="#"><span className="brand-mark small"><Clock3 /></span> <span>Amaze</span></a><div className="user-menu">{isAdmin && <><button type="button" className={activeView === 'dashboard' ? 'primary' : 'secondary'} onClick={() => setActiveView('dashboard')}>Dashboard</button><button type="button" className={activeView === 'admission' ? 'primary' : 'secondary'} onClick={() => setActiveView('admission')}>Admission</button><button type="button" className={activeView === 'attendance' ? 'primary' : 'secondary'} onClick={() => setActiveView('attendance')}>Attendance</button></>}<span className="avatar">{(session.user.user_metadata?.full_name || session.user.email || 'S')[0].toUpperCase()}</span><span className="user-email">{session.user.user_metadata?.full_name || session.user.email}</span><button type="button" className="icon-button" onClick={signOut} disabled={busy} aria-label="Sign out" title="Sign out">{busy ? <span aria-hidden="true">…</span> : <LogOut size={18} />}</button></div></header>
     <section className="content">
-      {isAdmin && activeView === 'admission' ? <AdmissionModule supabase={supabase} session={session} onSignOut={signOut} embedded /> : isAdmin && activeView === 'dashboard' ? <>
+      {isAdmin && activeView === 'admission' ? <AdmissionModule supabase={supabase} session={session} onSignOut={signOut} embedded /> : isAdmin && activeView === 'accounts' ? <>
+        <div className="page-heading"><div><p className="eyebrow">ADMIN VIEW · ACCOUNTS ROLE</p><h1>Accounts Dashboard</h1><p className="subhead">Accounts workspace access is visible to Admin. Operational Accounts permissions remain separate from Admin.</p></div><button className="secondary" onClick={() => setActiveView('dashboard')}>Back to launcher</button></div>
+        <section className="table-card dashboard-role-panel"><h2>Accounts workspace</h2><p>Use this view to plan and review the Accounts role. Finance actions and data access for the Accounts login are not enabled by this Admin dashboard shortcut.</p></section>
+      </> : isAdmin && activeView === 'student' ? <>
+        <div className="page-heading"><div><p className="eyebrow">ADMIN VIEW · STUDENT ROLE</p><h1>Student Dashboard</h1><p className="subhead">Student dashboard entry point for administrative review.</p></div><button className="secondary" onClick={() => setActiveView('dashboard')}>Back to launcher</button></div>
+        <section className="table-card dashboard-role-panel"><h2>Student workspace</h2><p>Student sign-ins continue to see only their own linked admission, fee and attendance information. Admin does not impersonate a student from this screen.</p></section>
+      </> : isAdmin && activeView === 'staff' ? <>
+        <div className="page-heading"><div><p className="eyebrow">ADMIN VIEW · STAFF ROLE</p><h1>Staff Dashboard</h1><p className="subhead">Add staff accounts and review team attendance activity.</p></div><button className="secondary" onClick={() => setActiveView('dashboard')}>Back to launcher</button></div>
+        {error && <p className="message error">{error}</p>}{notice && <p className="message success">{notice}</p>}
+        <section className="table-card dashboard-role-panel">
+          <div className="table-heading"><div><h2><UserPlus size={17} /> Add staff account</h2><p>Create a secure Staff login. The account is assigned the Staff role by the server.</p></div></div>
+          <form className="staff-create-form" onSubmit={createStaff}>
+            <label>Staff full name<input required maxLength={120} value={staffForm.full_name} onChange={e => setStaffForm({...staffForm, full_name:e.target.value})} placeholder="Full name" /></label>
+            <label>Staff email<input required type="email" maxLength={254} value={staffForm.email} onChange={e => setStaffForm({...staffForm, email:e.target.value})} placeholder="staff@example.com" /></label>
+            <label>Temporary password<input required type="password" minLength={12} value={staffForm.temporary_password} onChange={e => setStaffForm({...staffForm, temporary_password:e.target.value})} placeholder="At least 12 characters" /></label>
+            <button className="primary" disabled={busy}><UserPlus size={16} /> {busy ? 'Creating…' : 'Create staff account'}</button>
+          </form>
+        </section>
+        <section className="stats dashboard-stats">
+          <article className="stat-card"><span className="stat-icon"><UsersRound size={18} /></span><div><p className="stat-value">{rows.length}</p><p className="stat-label">Attendance records loaded</p></div></article>
+          <article className="stat-card"><span className="stat-icon"><CalendarDays size={18} /></span><div><p className="stat-value">{rows.filter(r => new Date(r.clock_in).toDateString() === now.toDateString()).length}</p><p className="stat-label">Team clock-ins today</p></div></article>
+          <article className="stat-card"><span className="stat-icon"><Clock3 size={18} /></span><div><p className="stat-value">{leaveRows.filter(x => x.status === 'pending').length}</p><p className="stat-label">Pending leave requests</p></div></article>
+        </section>
+        <section className="table-card dashboard-role-panel"><div className="table-heading"><div><h2>Attendance shortcuts</h2><p>Admin retains full team attendance and leave-review access.</p></div><button className="primary" onClick={() => setActiveView('attendance')}>Open attendance</button></div></section>
+      </> : isAdmin && activeView === 'dashboard' ? <>
         <div className="page-heading"><div><p className="eyebrow">ADMIN OVERVIEW</p><h1>Dashboard</h1><p className="subhead">A central view of your institute operations.</p></div></div>
         {error && <p className="message error">{error}</p>}{notice && <p className="message success">{notice}</p>}
         <div className="admin-dashboard-grid">
-          <button type="button" className="admin-dashboard-card" onClick={() => setActiveView('admission')}><span className="dashboard-card-icon"><GraduationCap size={22} /></span><span className="dashboard-card-title">Admission</span><span className="dashboard-card-description">Student registration, courses, admissions, fees, receipts and payment records.</span><span className="dashboard-card-link">Open Admission →</span></button>
-          <button type="button" className="admin-dashboard-card" onClick={() => setActiveView('attendance')}><span className="dashboard-card-icon"><CalendarCheck size={22} /></span><span className="dashboard-card-title">Attendance</span><span className="dashboard-card-description">Team clock-in/out, leave requests and attendance history.</span><span className="dashboard-card-link">Open Attendance →</span></button>
-          <article className="admin-dashboard-card dashboard-info-card"><span className="dashboard-card-icon"><UsersRound size={22} /></span><span className="dashboard-card-title">Staff Management</span><span className="dashboard-card-description">Staff account creation and role administration are not yet available in this workspace.</span><span className="dashboard-card-note">Not implemented</span></article>
-          <article className="admin-dashboard-card dashboard-info-card"><span className="dashboard-card-icon"><LayoutDashboard size={22} /></span><span className="dashboard-card-title">Institute overview</span><span className="dashboard-card-description">Attendance and leave summaries from the current attendance records.</span><span className="dashboard-card-note">Live attendance data</span></article>
+          <button type="button" className="admin-dashboard-card" onClick={() => setActiveView('dashboard')}><span className="dashboard-card-icon"><LayoutDashboard size={22} /></span><span className="dashboard-card-title">Admin Dashboard</span><span className="dashboard-card-description">Institute-wide administration, staff setup and operational controls.</span><span className="dashboard-card-link">Open Admin Dashboard →</span></button>
+          <button type="button" className="admin-dashboard-card" onClick={() => setActiveView('accounts')}><span className="dashboard-card-icon"><Wallet size={22} /></span><span className="dashboard-card-title">Accounts Dashboard</span><span className="dashboard-card-description">Open the Accounts role dashboard in Admin view.</span><span className="dashboard-card-link">Open Accounts Dashboard →</span></button>
+          <button type="button" className="admin-dashboard-card" onClick={() => setActiveView('staff')}><span className="dashboard-card-icon"><UsersRound size={22} /></span><span className="dashboard-card-title">Staff Dashboard</span><span className="dashboard-card-description">Staff onboarding and team attendance overview.</span><span className="dashboard-card-link">Open Staff Dashboard →</span></button>
+          <button type="button" className="admin-dashboard-card" onClick={() => setActiveView('student')}><span className="dashboard-card-icon"><GraduationCap size={22} /></span><span className="dashboard-card-title">Student Dashboard</span><span className="dashboard-card-description">Open the Student role dashboard in Admin view.</span><span className="dashboard-card-link">Open Student Dashboard →</span></button>
+        </div>
+        <div className="dashboard-quick-actions">
+          <button type="button" className="primary" onClick={() => setActiveView('staff')}><UserPlus size={17} /> Add staff</button>
+          <button type="button" className="secondary" onClick={() => setActiveView('attendance')}><CalendarCheck size={17} /> Manage attendance</button>
+          <button type="button" className="secondary" onClick={() => setActiveView('admission')}><GraduationCap size={17} /> Admission</button>
         </div>
         <div className="stats dashboard-stats"><article className="stat-card"><span className="stat-icon"><UsersRound size={18} /></span><div><p className="stat-value">{todaysCount}</p><p className="stat-label">Team clock-ins today</p></div></article><article className="stat-card"><span className="stat-icon"><CalendarDays size={18} /></span><div><p className="stat-value">{leaveRows.filter((item) => item.status === 'pending').length}</p><p className="stat-label">Pending leave requests</p></div></article><article className="stat-card"><span className="stat-icon"><Clock3 size={18} /></span><div><p className="stat-value">{rows.length}</p><p className="stat-label">Attendance records loaded</p></div></article></div>
       </> : <>
