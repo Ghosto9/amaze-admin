@@ -73,6 +73,7 @@ function App() {
   const [session, setSession] = useState(null);
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [rows, setRows] = useState([]);
   const [leaveRows, setLeaveRows] = useState([]);
   const [leaveType, setLeaveType] = useState('annual');
@@ -173,6 +174,21 @@ function App() {
     const { error: signInError } = await supabase.auth.signInWithPassword({ email: name.trim(), password });
     setBusy(false);
     if (signInError) setError(signInError.message);
+  }
+
+  async function resetPassword() {
+    setError(''); setNotice('');
+    const email = name.trim().toLowerCase();
+    if (!email) {
+      setError('Enter your email address first, then select Forgot password.');
+      return;
+    }
+    setBusy(true);
+    const redirectTo = window.location.origin;
+    const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+    setBusy(false);
+    if (resetError) setError(resetError.message);
+    else setNotice('If this email belongs to an account, a password reset link has been sent.');
   }
 
   async function clockIn() {
@@ -297,14 +313,29 @@ function App() {
   if (!supabase) return <main className="setup"><div className="brand-mark"><Clock3 /></div><h1>One place to clock in.</h1><p>Add your Supabase project URL and publishable key to <code>.env</code>, then start the app. Setup steps are in the README.</p></main>;
 
   if (!session) return <main className="login-wrap"><section className="login-card">
-    <div className="brand-mark"><Clock3 /></div><p className="eyebrow">TEAM ATTENDANCE</p><h1>Welcome back</h1><p className="subhead">Sign in to record your shift.</p>
+    <div className="amaze-login-brand" aria-label="Amaze Coding Solutions">
+      <svg className="amaze-logo-symbol" viewBox="0 0 64 64" role="img" aria-label="Amaze logo">
+        <path d="M7 46 29 8h13L20 46H7Z" fill="#12A6D6"/>
+        <path d="m27 46 15-26 15 26H43l-4-7-4 7H27Z" fill="#F59E0B"/>
+        <path d="M18 51h39" stroke="#12A6D6" strokeWidth="4" strokeLinecap="round"/>
+      </svg>
+      <div className="amaze-login-wordmark"><strong>Amaze</strong><span>coding solutions</span></div>
+    </div>
+    <p className="eyebrow">MANAGEMENT APPLICATION</p><h1>Good day</h1><p className="subhead">Sign in to access your workspace.</p>
     <form onSubmit={signIn}>
       <label>Email<input type="email" autoComplete="username" required value={name} onChange={(event) => setName(event.target.value)} placeholder="you@company.com" /></label>
-      <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Your password" /></label>
+      <label>Password
+        <div className="password-field">
+          <input type={showPassword ? 'text' : 'password'} autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Your password" />
+          <button type="button" className="password-visibility" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? 'Hide' : 'Show'}</button>
+        </div>
+      </label>
       {error && <p className="message error">{error}</p>}
-      <button className="primary full" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
-    </form><p className="login-foot">Ask your administrator for an account.</p>
-  </section><p className="copyright">Simple attendance for your team</p></main>;
+      {notice && <p className="message success">{notice}</p>}
+      <div className="login-actions"><button type="button" className="forgot-password" onClick={resetPassword} disabled={busy}>Forgot password?</button></div>
+      <button className="primary full" disabled={busy}>{busy ? 'Please wait…' : 'Sign in'}</button>
+    </form><p className="login-foot">Use the account credentials provided by your administrator.</p>
+  </section><p className="copyright">Amaze Coding Solutions</p></main>;
 
   if (isAccounts) return <main className="admission-page"><header className="admission-header"><div><span className="admission-eyebrow">AMAZE ACCOUNTS</span><h1>Accounts workspace is being completed</h1><p>Your sign-in is recognized, but finance permissions have not yet been approved and enabled.</p></div><button className="admission-quiet" onClick={signOut}>Sign out</button></header><section className="admission-panel"><h2>Access is safely restricted</h2><p>No student, admission, receipt, fee balance, allocation or correction records are loaded for this role yet.</p></section></main>;
   if (!isAdmin && !isStaff && !isStudent) return <main className="admission-page"><h1>Access unavailable</h1><p>Your account does not have an enabled application role. Contact the administrator.</p><button className="admission-quiet" onClick={signOut}>Sign out</button></main>;
