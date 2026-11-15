@@ -12,7 +12,7 @@ const supabase = url && key ? createClient(url, key) : null;
 
 function AmazeBrand({ compact = false }) {
   return <span className={`amaze-brand ${compact ? 'compact' : ''}`} aria-label="Amaze Coding Solutions">
-    <img className="amaze-brand-symbol" src="/amaze-logo.svg" alt="Amaze logo" />
+    <img className="amaze-brand-symbol" src="/amaze-logo-4x.png" alt="Amaze logo" />
     <span className="amaze-brand-copy"><strong>Amaze</strong><span>coding solutions</span></span>
   </span>;
 }
@@ -335,7 +335,7 @@ function App() {
       <div className="login-actions"><button type="button" className="forgot-password" onClick={resetPassword} disabled={busy}>Forgot password?</button></div>
       <button className="primary full" disabled={busy}>{busy ? 'Please wait…' : 'Sign in'}</button>
     </form><p className="login-foot">Use the account credentials provided by your administrator.</p>
-  </section><p className="copyright">Amaze Coding Solutions · Build Your Career Here</p></main>;
+  </section><p className="copyright">Amaze Coding Solutions</p></main>;
 
   if (isAccounts) return <main className="admission-page"><header className="admission-header"><div className="amaze-page-heading"><AmazeBrand compact /><span className="admission-eyebrow">AMAZE ACCOUNTS</span><h1>Accounts workspace is being completed</h1><p>Your sign-in is recognized, but finance permissions have not yet been approved and enabled.</p></div><button className="admission-quiet" onClick={signOut}>Sign out</button></header><section className="admission-panel"><h2>Access is safely restricted</h2><p>No student, admission, receipt, fee balance, allocation or correction records are loaded for this role yet.</p></section></main>;
   if (!isAdmin && !isStaff && !isStudent) return <main className="admission-page"><AmazeBrand compact /><h1>Access unavailable</h1><p>Your account does not have an enabled application role. Contact the administrator.</p><button className="admission-quiet" onClick={signOut}>Sign out</button></main>;
