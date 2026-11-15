@@ -11,13 +11,9 @@ const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 const supabase = url && key ? createClient(url, key) : null;
 
 function AmazeBrand({ compact = false }) {
-  return <span className={`amaze-brand ${compact ? 'compact' : ''}`} aria-label="Amaze Coding Solutions — Build Your Career Here">
-    <svg className="amaze-brand-symbol" viewBox="0 0 64 64" role="img" aria-label="Amaze logo">
-      <path d="M7 46 29 8h13L20 46H7Z" fill="#12A6D6"/>
-      <path d="m27 46 15-26 15 26H43l-4-7-4 7H27Z" fill="#F59E0B"/>
-      <path d="M18 51h39" stroke="#12A6D6" strokeWidth="4" strokeLinecap="round"/>
-    </svg>
-    <span className="amaze-brand-copy"><strong>Amaze</strong><span>coding solutions</span><small>Build Your Career Here</small></span>
+  return <span className={`amaze-brand ${compact ? 'compact' : ''}`} aria-label="Amaze Coding Solutions">
+    <img className="amaze-brand-symbol" src="/amaze-logo.svg" alt="Amaze logo" />
+    <span className="amaze-brand-copy"><strong>Amaze</strong><span>coding solutions</span></span>
   </span>;
 }
 
