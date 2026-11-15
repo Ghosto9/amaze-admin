@@ -2,6 +2,13 @@ import React, { useCallback, useEffect, useState } from 'react';
 import * as XLSX from 'xlsx';
 import './admission.css';
 
+function AmazeAdmissionBrand() {
+  return <div className="admission-brand" aria-label="Amaze Coding Solutions — Build Your Career Here">
+    <svg viewBox="0 0 64 64" role="img" aria-label="Amaze logo"><path d="M7 46 29 8h13L20 46H7Z" fill="#12A6D6"/><path d="m27 46 15-26 15 26H43l-4-7-4 7H27Z" fill="#F59E0B"/><path d="M18 51h39" stroke="#12A6D6" strokeWidth="4" strokeLinecap="round"/></svg>
+    <span><strong>Amaze</strong><small>coding solutions</small><em>Build Your Career Here</em></span>
+  </div>;
+}
+
 const emptySchedule = [{ installment_number: 1, amount_due: '', due_date: '', installment_label: 'Installment 1' }];
 
 export default function AdmissionModule({ supabase, session, onSignOut, embedded = false }) {
@@ -261,14 +268,14 @@ export default function AdmissionModule({ supabase, session, onSignOut, embedded
     }
   }
 
-  if (!isAdmin && !isStudent) return <main className="admission-page"><h1>Admission access unavailable</h1><p>This area is limited to Admin and Student roles.</p><button onClick={onSignOut}>Sign out</button></main>;
+  if (!isAdmin && !isStudent) return <main className="admission-page"><AmazeAdmissionBrand /><h1>Admission access unavailable</h1><p>This area is limited to Admin and Student roles.</p><button onClick={onSignOut}>Sign out</button></main>;
 
   const myAdmissionIds = new Set(admissions.map(x => x.id));
   const visiblePayments = payments.filter(x => myAdmissionIds.has(x.admission_id));
   const visibleDues = dues.filter(x => myAdmissionIds.has(x.admission_id));
   const visibleAllocations = allocations.filter(x => myAdmissionIds.has(x.admission_id));
   return <main className={embedded ? "admission-embedded" : "admission-page"}>
-    {!embedded && <header className="admission-header"><div><span className="admission-eyebrow">AMAZE ADMISSION</span><h1>{isAdmin ? 'Admission management' : 'My admissions'}</h1><p>{isAdmin ? 'Student, course, fee and receipt records' : 'Your course, fee schedule and receipt history'}</p></div><div className="admission-header-actions">{isAdmin && <nav className="admission-workspace-nav" aria-label="Admin workspaces"><button type="button" className="admission-nav-button" onClick={onDashboard}>Dashboard</button><button type="button" className="admission-nav-button active" aria-current="page">Admission</button><button type="button" className="admission-nav-button" onClick={onAttendance}>Attendance</button></nav>}<button className="admission-quiet" onClick={onSignOut}>Sign out</button></div></header>}
+    {!embedded && <header className="admission-header"><div className="admission-title-block"><AmazeAdmissionBrand /><span className="admission-eyebrow">AMAZE ADMISSION</span><h1>{isAdmin ? 'Admission management' : 'My admissions'}</h1><p>{isAdmin ? 'Student, course, fee and receipt records' : 'Your course, fee schedule and receipt history'}</p></div><div className="admission-header-actions">{isAdmin && <nav className="admission-workspace-nav" aria-label="Admin workspaces"><button type="button" className="admission-nav-button" onClick={onDashboard}>Dashboard</button><button type="button" className="admission-nav-button active" aria-current="page">Admission</button><button type="button" className="admission-nav-button" onClick={onAttendance}>Attendance</button></nav>}<button className="admission-quiet" onClick={onSignOut}>Sign out</button></div></header>}
     {error && <div className="admission-alert error" role="alert">{error}</div>}{notice && <div className="admission-alert success" role="status">{notice}</div>}
     {isAdmin ? <>
       <section className="admission-panel"><h2>Students and courses</h2><div className="admission-grid">
