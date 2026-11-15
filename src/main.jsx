@@ -347,16 +347,6 @@ function App() {
       {isAdmin && activeView === 'admin' ? <>
         <div className="page-heading"><div><p className="eyebrow">ADMIN CONTROL CENTRE</p><h1>Admin Dashboard</h1><p className="subhead">Manage staff, attendance and institute operations from one place.</p></div><button className="secondary" onClick={() => setActiveView('dashboard')}>Back to all dashboards</button></div>
         {error && <p className="message error">{error}</p>}{notice && <p className="message success">{notice}</p>}
-        <div className="dashboard-quick-actions">
-          <button type="button" className="primary" onClick={() => setActiveView('staff')}><UserPlus size={17} /> Add staff</button>
-          <button type="button" className="secondary" onClick={() => setActiveView('attendance')}><CalendarCheck size={17} /> Manage attendance</button>
-          <button type="button" className="secondary" onClick={() => setActiveView('admission')}><GraduationCap size={17} /> Admission</button>
-        </div>
-        <div className="stats dashboard-stats">
-          <article className="stat-card"><span className="stat-icon"><UsersRound size={18} /></span><div><p className="stat-value">{rows.length}</p><p className="stat-label">Attendance records loaded</p></div></article>
-          <article className="stat-card"><span className="stat-icon"><CalendarDays size={18} /></span><div><p className="stat-value">{todaysCount}</p><p className="stat-label">Team clock-ins today</p></div></article>
-          <article className="stat-card"><span className="stat-icon"><Clock3 size={18} /></span><div><p className="stat-value">{leaveRows.filter((item) => item.status === 'pending').length}</p><p className="stat-label">Pending leave requests</p></div></article>
-        </div>
         <div className="admin-dashboard-grid">
           <button type="button" className="admin-dashboard-card" onClick={() => setActiveView('staff')}><span className="dashboard-card-icon"><UsersRound size={22} /></span><span className="dashboard-card-title">Staff Management</span><span className="dashboard-card-description">Add staff accounts and manage staff access.</span><span className="dashboard-card-link">Open Staff Management →</span></button>
           <button type="button" className="admin-dashboard-card" onClick={() => setActiveView('attendance')}><span className="dashboard-card-icon"><CalendarCheck size={22} /></span><span className="dashboard-card-title">Staff Attendance</span><span className="dashboard-card-description">Monitor staff clock-ins, clock-outs, working hours and leave.</span><span className="dashboard-card-link">Open Staff Attendance →</span></button>
@@ -386,12 +376,6 @@ function App() {
             <button className="primary" disabled={busy}><UserPlus size={16} /> {busy ? 'Creating…' : 'Create staff account'}</button>
           </form>
         </section>
-        <section className="stats dashboard-stats">
-          <article className="stat-card"><span className="stat-icon"><UsersRound size={18} /></span><div><p className="stat-value">{rows.length}</p><p className="stat-label">Attendance records loaded</p></div></article>
-          <article className="stat-card"><span className="stat-icon"><CalendarDays size={18} /></span><div><p className="stat-value">{rows.filter(r => new Date(r.clock_in).toDateString() === now.toDateString()).length}</p><p className="stat-label">Team clock-ins today</p></div></article>
-          <article className="stat-card"><span className="stat-icon"><Clock3 size={18} /></span><div><p className="stat-value">{leaveRows.filter(x => x.status === 'pending').length}</p><p className="stat-label">Pending leave requests</p></div></article>
-        </section>
-        <section className="table-card dashboard-role-panel"><div className="table-heading"><div><h2>Attendance shortcuts</h2><p>Admin retains full team attendance and leave-review access.</p></div><button className="primary" onClick={() => setActiveView('attendance')}>Open attendance</button></div></section>
       </> : isAdmin && activeView === 'dashboard' ? <>
         <div className="page-heading"><div><p className="eyebrow">ADMIN OVERVIEW</p><h1>Dashboard</h1><p className="subhead">A central view of your institute operations.</p></div></div>
         {error && <p className="message error">{error}</p>}{notice && <p className="message success">{notice}</p>}
