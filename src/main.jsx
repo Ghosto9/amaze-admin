@@ -248,6 +248,12 @@ function App() {
     else { setNotice(`Leave request ${status}.`); await loadLeaveRows(); }
   }
 
+  function navigateTo(view) {
+    setError('');
+    setNotice('');
+    setActiveView(view);
+  }
+
   async function createStaff(event) {
     event.preventDefault();
     setError('');
@@ -262,7 +268,21 @@ function App() {
     });
     setBusy(false);
     if (createError) {
-      setError(createError.message || 'Could not create staff account.');
+      let message = 'Could not create staff account. Please try again.';
+      try {
+        const response = createError.context;
+        const payload = response && typeof response.clone === 'function' ? await response.clone().json() : null;
+        if (createError.status === 409 || /already|registered|exists/i.test(payload?.error || '')) {
+          message = 'This email is already registered. Use another email or check the existing account.';
+        } else if (payload?.error) {
+          message = payload.error;
+        } else if (createError.message && !/non-2xx status code/i.test(createError.message)) {
+          message = createError.message;
+        }
+      } catch {
+        if (createError.status === 409) message = 'This email is already registered. Use another email or check the existing account.';
+      }
+      setError(message);
       return;
     }
     if (data?.error) {
@@ -342,30 +362,29 @@ function App() {
   if (isStudent) return <AdmissionModule supabase={supabase} session={session} onSignOut={signOut} />;
 
   return <main className="app-shell">
-    <header className="topbar"><a className="wordmark" href="#" aria-label="Amaze Coding Solutions home"><AmazeBrand compact /></a><div className="user-menu">{isAdmin && <><button type="button" className={activeView === 'dashboard' ? 'primary' : 'secondary'} onClick={() => setActiveView('dashboard')}>Dashboard</button><button type="button" className={activeView === 'admission' ? 'primary' : 'secondary'} onClick={() => setActiveView('admission')}>Admission</button><button type="button" className={activeView === 'attendance' ? 'primary' : 'secondary'} onClick={() => setActiveView('attendance')}>Attendance</button></>}<span className="avatar">{(session.user.user_metadata?.full_name || session.user.email || 'S')[0].toUpperCase()}</span><span className="user-email">{session.user.user_metadata?.full_name || session.user.email}</span><button type="button" className="icon-button" onClick={signOut} disabled={busy} aria-label="Sign out" title="Sign out">{busy ? <span aria-hidden="true">…</span> : <LogOut size={18} />}</button></div></header>
+    <header className="topbar"><a className="wordmark" href="#" aria-label="Amaze Coding Solutions home"><AmazeBrand compact /></a><div className="user-menu">{isAdmin && <><button type="button" className={activeView === 'dashboard' ? 'primary' : 'secondary'} onClick={() => navigateTo('dashboard')}>Dashboard</button><button type="button" className={activeView === 'admission' ? 'primary' : 'secondary'} onClick={() => navigateTo('admission')}>Admission</button><button type="button" className={activeView === 'attendance' ? 'primary' : 'secondary'} onClick={() => navigateTo('attendance')}>Attendance</button></>}<span className="avatar">{(session.user.user_metadata?.full_name || session.user.email || 'S')[0].toUpperCase()}</span><span className="user-email">{session.user.user_metadata?.full_name || session.user.email}</span><button type="button" className="icon-button" onClick={signOut} disabled={busy} aria-label="Sign out" title="Sign out">{busy ? <span aria-hidden="true">…</span> : <LogOut size={18} />}</button></div></header>
     <section className="content">
       {isAdmin && activeView === 'admin' ? <>
-        <div className="page-heading"><div><p className="eyebrow">ADMIN CONTROL CENTRE</p><h1>Admin Dashboard</h1><p className="subhead">Manage staff, attendance and institute operations from one place.</p></div><button className="secondary" onClick={() => setActiveView('dashboard')}>Back to all dashboards</button></div>
-        {error && <p className="message error">{error}</p>}{notice && <p className="message success">{notice}</p>}
+        <div className="page-heading"><div><p className="eyebrow">ADMIN CONTROL CENTRE</p><h1>Admin Dashboard</h1><p className="subhead">Manage staff, attendance and institute operations from one place.</p></div><button className="secondary" onClick={() => navigateTo('dashboard')}>Back to all dashboards</button></div>
         <div className="admin-dashboard-grid">
-          <button type="button" className="admin-dashboard-card" onClick={() => setActiveView('staff')}><span className="dashboard-card-icon"><UsersRound size={22} /></span><span className="dashboard-card-title">Staff Management</span><span className="dashboard-card-description">Add staff accounts and manage staff access.</span><span className="dashboard-card-link">Open Staff Management →</span></button>
-          <button type="button" className="admin-dashboard-card" onClick={() => setActiveView('attendance')}><span className="dashboard-card-icon"><CalendarCheck size={22} /></span><span className="dashboard-card-title">Staff Attendance</span><span className="dashboard-card-description">Monitor staff clock-ins, clock-outs, working hours and leave.</span><span className="dashboard-card-link">Open Staff Attendance →</span></button>
-          <button type="button" className="admin-dashboard-card" onClick={() => setActiveView('student-management')}><span className="dashboard-card-icon"><GraduationCap size={22} /></span><span className="dashboard-card-title">Student Management</span><span className="dashboard-card-description">Register students and manage student profiles.</span><span className="dashboard-card-link">Open Student Management →</span></button>
-          <button type="button" className="admin-dashboard-card" onClick={() => setActiveView('student-attendance')}><span className="dashboard-card-icon"><CalendarDays size={22} /></span><span className="dashboard-card-title">Student Attendance</span><span className="admin-dashboard-card-description">Mark and review student attendance records.</span><span className="dashboard-card-link">Open Student Attendance →</span></button>
-          <button type="button" className="admin-dashboard-card" onClick={() => setActiveView('admission')}><span className="dashboard-card-icon"><GraduationCap size={22} /></span><span className="dashboard-card-title">Course and Admission Management</span><span className="dashboard-card-description">Manage courses, student admissions and admission history.</span><span className="dashboard-card-link">Open Courses and Admissions →</span></button>
-          <button type="button" className="admin-dashboard-card" onClick={() => setActiveView('admission')}><span className="dashboard-card-icon"><Wallet size={22} /></span><span className="dashboard-card-title">Fees, Payments and Reports</span><span className="dashboard-card-description">Review fee schedules, receipts, allocations and available exports.</span><span className="dashboard-card-link">Open Fees and Payments →</span></button>
+          <button type="button" className="admin-dashboard-card" onClick={() => navigateTo('staff')}><span className="dashboard-card-icon"><UsersRound size={22} /></span><span className="dashboard-card-title">Staff Management</span><span className="dashboard-card-description">Add staff accounts and manage staff access.</span><span className="dashboard-card-link">Open Staff Management →</span></button>
+          <button type="button" className="admin-dashboard-card" onClick={() => navigateTo('attendance')}><span className="dashboard-card-icon"><CalendarCheck size={22} /></span><span className="dashboard-card-title">Staff Attendance</span><span className="dashboard-card-description">Monitor staff clock-ins, clock-outs, working hours and leave.</span><span className="dashboard-card-link">Open Staff Attendance →</span></button>
+          <button type="button" className="admin-dashboard-card" onClick={() => navigateTo('student-management')}><span className="dashboard-card-icon"><GraduationCap size={22} /></span><span className="dashboard-card-title">Student Management</span><span className="dashboard-card-description">Register students and manage student profiles.</span><span className="dashboard-card-link">Open Student Management →</span></button>
+          <button type="button" className="admin-dashboard-card" onClick={() => navigateTo('student-attendance')}><span className="dashboard-card-icon"><CalendarDays size={22} /></span><span className="dashboard-card-title">Student Attendance</span><span className="admin-dashboard-card-description">Mark and review student attendance records.</span><span className="dashboard-card-link">Open Student Attendance →</span></button>
+          <button type="button" className="admin-dashboard-card" onClick={() => navigateTo('admission')}><span className="dashboard-card-icon"><GraduationCap size={22} /></span><span className="dashboard-card-title">Course and Admission Management</span><span className="dashboard-card-description">Manage courses, student admissions and admission history.</span><span className="dashboard-card-link">Open Courses and Admissions →</span></button>
+          <button type="button" className="admin-dashboard-card" onClick={() => navigateTo('admission')}><span className="dashboard-card-icon"><Wallet size={22} /></span><span className="dashboard-card-title">Fees, Payments and Reports</span><span className="dashboard-card-description">Review fee schedules, receipts, allocations and available exports.</span><span className="dashboard-card-link">Open Fees and Payments →</span></button>
         </div>
       </> : isAdmin && (activeView === 'student-management' || activeView === 'student-attendance') ? <>
-        <div className="page-heading"><div><p className="eyebrow">ADMIN CONTROL CENTRE</p><h1>{activeView === 'student-management' ? 'Student Management' : 'Student Attendance'}</h1><p className="subhead">This module is included in the Admin workspace; its dedicated workflow is not implemented yet.</p></div><button className="secondary" onClick={() => setActiveView('admin')}>Back to Admin Dashboard</button></div>
+        <div className="page-heading"><div><p className="eyebrow">ADMIN CONTROL CENTRE</p><h1>{activeView === 'student-management' ? 'Student Management' : 'Student Attendance'}</h1><p className="subhead">This module is included in the Admin workspace; its dedicated workflow is not implemented yet.</p></div><button className="secondary" onClick={() => navigateTo('admin')}>Back to Admin Dashboard</button></div>
         <section className="table-card dashboard-role-panel"><h2>{activeView === 'student-management' ? 'Student records' : 'Student attendance register'}</h2><p>{activeView === 'student-management' ? 'Student registration is currently available inside Course and Admission Management. A dedicated student directory and profile-management screen remains to be built.' : 'A dedicated student attendance marking and history screen remains to be built. Existing student_attendance data will be preserved.'}</p></section>
       </> : isAdmin && activeView === 'admission' ? <AdmissionModule supabase={supabase} session={session} onSignOut={signOut} embedded /> : isAdmin && activeView === 'accounts' ? <>
-        <div className="page-heading"><div><p className="eyebrow">ADMIN VIEW · ACCOUNTS ROLE</p><h1>Accounts Dashboard</h1><p className="subhead">Accounts workspace access is visible to Admin. Operational Accounts permissions remain separate from Admin.</p></div><button className="secondary" onClick={() => setActiveView('dashboard')}>Back to launcher</button></div>
+        <div className="page-heading"><div><p className="eyebrow">ADMIN VIEW · ACCOUNTS ROLE</p><h1>Accounts Dashboard</h1><p className="subhead">Accounts workspace access is visible to Admin. Operational Accounts permissions remain separate from Admin.</p></div><button className="secondary" onClick={() => navigateTo('dashboard')}>Back to launcher</button></div>
         <section className="table-card dashboard-role-panel"><h2>Accounts workspace</h2><p>Use this view to plan and review the Accounts role. Finance actions and data access for the Accounts login are not enabled by this Admin dashboard shortcut.</p></section>
       </> : isAdmin && activeView === 'student' ? <>
-        <div className="page-heading"><div><p className="eyebrow">ADMIN VIEW · STUDENT ROLE</p><h1>Student Dashboard</h1><p className="subhead">Student dashboard entry point for administrative review.</p></div><button className="secondary" onClick={() => setActiveView('dashboard')}>Back to launcher</button></div>
+        <div className="page-heading"><div><p className="eyebrow">ADMIN VIEW · STUDENT ROLE</p><h1>Student Dashboard</h1><p className="subhead">Student dashboard entry point for administrative review.</p></div><button className="secondary" onClick={() => navigateTo('dashboard')}>Back to launcher</button></div>
         <section className="table-card dashboard-role-panel"><h2>Student workspace</h2><p>Student sign-ins continue to see only their own linked admission, fee and attendance information. Admin does not impersonate a student from this screen.</p></section>
       </> : isAdmin && activeView === 'staff' ? <>
-        <div className="page-heading"><div><p className="eyebrow">ADMIN VIEW · STAFF ROLE</p><h1>Staff Dashboard</h1><p className="subhead">Add staff accounts and review team attendance activity.</p></div><button className="secondary" onClick={() => setActiveView('dashboard')}>Back to launcher</button></div>
+        <div className="page-heading"><div><p className="eyebrow">ADMIN VIEW · STAFF ROLE</p><h1>Staff Dashboard</h1><p className="subhead">Add staff accounts and review team attendance activity.</p></div><button className="secondary" onClick={() => navigateTo('dashboard')}>Back to launcher</button></div>
         {error && <p className="message error">{error}</p>}{notice && <p className="message success">{notice}</p>}
         <section className="table-card dashboard-role-panel">
           <div className="table-heading"><div><h2><UserPlus size={17} /> Add staff account</h2><p>Create a secure Staff login. The account is assigned the Staff role by the server.</p></div></div>
@@ -378,10 +397,9 @@ function App() {
         </section>
       </> : isAdmin && activeView === 'dashboard' ? <>
         <div className="page-heading"><div><p className="eyebrow">ADMIN OVERVIEW</p><h1>Dashboard</h1><p className="subhead">A central view of your institute operations.</p></div></div>
-        {error && <p className="message error">{error}</p>}{notice && <p className="message success">{notice}</p>}
         <div className="admin-dashboard-grid">
-          <button type="button" className="admin-dashboard-card" onClick={() => setActiveView('admin')}><span className="dashboard-card-icon"><LayoutDashboard size={22} /></span><span className="dashboard-card-title">Admin Dashboard</span><span className="dashboard-card-description">Staff, attendance, students, admissions and institute administration.</span><span className="dashboard-card-link">Open Admin Dashboard →</span></button>
-          <button type="button" className="admin-dashboard-card" onClick={() => setActiveView('accounts')}><span className="dashboard-card-icon"><Wallet size={22} /></span><span className="dashboard-card-title">Accounts Dashboard</span><span className="dashboard-card-description">Accounts and finance workspace.</span><span className="dashboard-card-link">Open Accounts Dashboard →</span></button>
+          <button type="button" className="admin-dashboard-card" onClick={() => navigateTo('admin')}><span className="dashboard-card-icon"><LayoutDashboard size={22} /></span><span className="dashboard-card-title">Admin Dashboard</span><span className="dashboard-card-description">Staff, attendance, students, admissions and institute administration.</span><span className="dashboard-card-link">Open Admin Dashboard →</span></button>
+          <button type="button" className="admin-dashboard-card" onClick={() => navigateTo('accounts')}><span className="dashboard-card-icon"><Wallet size={22} /></span><span className="dashboard-card-title">Accounts Dashboard</span><span className="dashboard-card-description">Accounts and finance workspace.</span><span className="dashboard-card-link">Open Accounts Dashboard →</span></button>
         </div>
 
       </> : <>
