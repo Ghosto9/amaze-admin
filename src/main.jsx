@@ -91,8 +91,11 @@ function App() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [now, setNow] = useState(new Date());
-  const isAdmin = session?.user?.app_metadata?.role === 'admin';
-  const isStudent = session?.user?.app_metadata?.role === 'student';
+  const role = session?.user?.app_metadata?.role;
+  const isAdmin = role === 'admin';
+  const isStaff = role === 'staff';
+  const isAccounts = role === 'accounts';
+  const isStudent = role === 'student';
   const [showAdmissions, setShowAdmissions] = useState(false);
 
   useEffect(() => {
@@ -122,7 +125,7 @@ function App() {
     else setLeaveRows(data ?? []);
   }
 
-  useEffect(() => { if (!isStudent) { loadRows(); loadLeaveRows(); } }, [session, isAdmin, isStudent]);
+  useEffect(() => { if (isAdmin || isStaff) { loadRows(); loadLeaveRows(); } }, [session, isAdmin, isStaff]);
 
   async function signOut() {
     setError('');
@@ -303,6 +306,8 @@ function App() {
     </form><p className="login-foot">Ask your administrator for an account.</p>
   </section><p className="copyright">Simple attendance for your team</p></main>;
 
+  if (isAccounts) return <main className="admission-page"><header className="admission-header"><div><span className="admission-eyebrow">AMAZE ACCOUNTS</span><h1>Accounts workspace is being completed</h1><p>Your sign-in is recognized, but finance permissions have not yet been approved and enabled.</p></div><button className="admission-quiet" onClick={signOut}>Sign out</button></header><section className="admission-panel"><h2>Access is safely restricted</h2><p>No student, admission, receipt, fee balance, allocation or correction records are loaded for this role yet.</p></section></main>;
+  if (!isAdmin && !isStaff && !isStudent) return <main className="admission-page"><h1>Access unavailable</h1><p>Your account does not have an enabled application role. Contact the administrator.</p><button className="admission-quiet" onClick={signOut}>Sign out</button></main>;
   if (isStudent) return <AdmissionModule supabase={supabase} session={session} onSignOut={signOut} />;
   if (isAdmin && showAdmissions) return <AdmissionModule supabase={supabase} session={session} onBack={() => setShowAdmissions(false)} onSignOut={signOut} />;
 
