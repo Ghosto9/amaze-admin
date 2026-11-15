@@ -33,7 +33,7 @@ export default function AdmissionModule({ supabase, session, onSignOut, onBack }
         supabase.from('students').select('id,student_code,full_name,phone,email').order('full_name').limit(500),
         supabase.from('courses').select('id,course_code,course_name,list_fee,is_active').order('course_name').limit(500),
         supabase.from('admissions').select('id,admission_number,student_id,course_id,admission_date,course_fee,discount_amount,net_fee,status,cancellation_reason,students(full_name,student_code),courses(course_name,course_code)').order('created_at', { ascending: false }).limit(500),
-        supabase.from('payments').select('id,receipt_number,admission_id,amount_received,payment_date,payment_mode,remarks').order('payment_date', { ascending: false }).limit(500),
+        supabase.from('payments').select('id,receipt_number,admission_id,amount_received,payment_date,payment_mode,transaction_reference,remarks').order('payment_date', { ascending: false }).limit(500),
         supabase.from('v_fee_due_balances').select('*').limit(1000),
         supabase.from('payment_allocations').select('*').order('created_at', { ascending: false }).limit(1000),
       ]);
