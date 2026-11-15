@@ -130,3 +130,16 @@ button.admin-dashboard-card:hover {
     padding: 20px;
   }
 }
+
+
+/* Admin role-dashboard launcher and staff onboarding */
+.dashboard-quick-actions{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 28px}
+.dashboard-role-panel{padding:0 22px 22px;margin-bottom:20px}
+.dashboard-role-panel>h2{font:700 16px Manrope,sans-serif;margin:22px 0 8px}
+.dashboard-role-panel>p{color:#748296;font-size:13px;line-height:1.65;margin:0}
+.staff-create-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding:0 22px 22px;align-items:end}
+.staff-create-form label{display:grid;gap:7px;color:#45515f;font-size:12px;font-weight:600}
+.staff-create-form input{height:42px;min-width:0;border:1px solid #e1e6eb;border-radius:8px;padding:0 11px;background:#fff;color:#354454;font:inherit;font-size:13px}
+.staff-create-form input:focus{outline:2px solid #16815d30;border-color:#16815d}
+.staff-create-form button{min-height:42px;grid-column:1/-1;justify-self:start}
+@media(max-width:800px){.staff-create-form{grid-template-columns:1fr}.staff-create-form button{grid-column:auto;width:100%}}
