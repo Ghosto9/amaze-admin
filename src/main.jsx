@@ -99,6 +99,12 @@ function App() {
   // Admin landing page is the Dashboard; Admission and Attendance are separate workspaces.
   const [activeView, setActiveView] = useState('dashboard');
   const [staffForm, setStaffForm] = useState({ full_name: '', email: '', temporary_password: '' });
+  const [staffUsers, setStaffUsers] = useState([]);
+  const [studentRows, setStudentRows] = useState([]);
+  const [studentAttendanceRows, setStudentAttendanceRows] = useState([]);
+  const [studentForm, setStudentForm] = useState({ student_code: '', full_name: '', phone: '', email: '' });
+  const [studentAttendanceForm, setStudentAttendanceForm] = useState({ student_id: '', attendance_date: new Date().toISOString().slice(0, 10), attendance_status: 'present', remarks: '' });
+
 
 
   useEffect(() => {
@@ -120,6 +126,49 @@ function App() {
     if (loadError) setError(loadError.message);
     else setRows(data ?? []);
   }
+
+
+  async function loadStaffUsers() {
+    if (!supabase || !session || !isAdmin) return;
+    const { data, error: loadError } = await supabase.functions.invoke('admin-list-staff', { method: 'GET' });
+    if (loadError) {
+      let message = loadError.message || 'Could not load Staff accounts.';
+      try {
+        const payload = loadError.context && typeof loadError.context.clone === 'function' ? await loadError.context.clone().json() : null;
+        if (payload?.error) message = payload.error;
+      } catch {}
+      setError(message);
+    } else {
+      setStaffUsers(data?.staff ?? []);
+    }
+  }
+
+  async function loadStudents() {
+    if (!supabase || !session || !isAdmin) return;
+    const { data, error: loadError } = await supabase.from('students')
+      .select('id,student_code,full_name,phone,email,created_at')
+      .order('full_name').limit(1000);
+    if (loadError) setError(loadError.message);
+    else setStudentRows(data ?? []);
+  }
+
+  async function loadStudentAttendance() {
+    if (!supabase || !session || !isAdmin) return;
+    const { data, error: loadError } = await supabase.from('student_attendance')
+      .select('id,student_id,attendance_date,check_in,check_out,attendance_status,remarks,students(full_name,student_code)')
+      .order('attendance_date', { ascending: false }).limit(1000);
+    if (loadError) setError(loadError.message);
+    else setStudentAttendanceRows(data ?? []);
+  }
+
+  useEffect(() => {
+    if (isAdmin && activeView === 'staff') loadStaffUsers();
+  }, [session, isAdmin, activeView]);
+
+  useEffect(() => {
+    if (isAdmin && (activeView === 'student-management' || activeView === 'student-attendance')) loadStudents();
+    if (isAdmin && activeView === 'student-attendance') loadStudentAttendance();
+  }, [session, isAdmin, activeView]);
 
   async function loadLeaveRows() {
     if (!supabase || !session) return;
@@ -265,7 +314,53 @@ function App() {
       return;
     }
     setNotice(`Staff account created for ${data.email}. Share the temporary password securely.`);
+    await loadStaffUsers();
     setStaffForm({ full_name: '', email: '', temporary_password: '' });
+  }
+
+
+  async function createStudent(event) {
+    event.preventDefault();
+    if (!isAdmin) return;
+    setError(''); setNotice(''); setBusy(true);
+    const payload = {
+      student_code: studentForm.student_code.trim(),
+      full_name: studentForm.full_name.trim(),
+      phone: studentForm.phone.trim(),
+      email: studentForm.email.trim() || null,
+    };
+    const { error: insertError } = await supabase.from('students').insert(payload);
+    setBusy(false);
+    if (insertError) {
+      setError(insertError.code === '23505' ? 'That student code is already registered.' : insertError.message);
+      return;
+    }
+    setNotice('Student record saved.');
+    setStudentForm({ student_code: '', full_name: '', phone: '', email: '' });
+    await loadStudents();
+  }
+
+  async function saveStudentAttendance(event) {
+    event.preventDefault();
+    if (!isAdmin || !studentAttendanceForm.student_id) return;
+    setError(''); setNotice(''); setBusy(true);
+    const payload = {
+      student_id: studentAttendanceForm.student_id,
+      attendance_date: studentAttendanceForm.attendance_date,
+      attendance_status: studentAttendanceForm.attendance_status,
+      remarks: studentAttendanceForm.remarks.trim() || null,
+      marked_by: session.user.id,
+    };
+    const { error: saveError } = await supabase.from('student_attendance')
+      .upsert(payload, { onConflict: 'student_id,attendance_date' });
+    setBusy(false);
+    if (saveError) {
+      setError(saveError.message);
+      return;
+    }
+    setNotice('Student attendance saved.');
+    setStudentAttendanceForm({ ...studentAttendanceForm, student_id: '', remarks: '' });
+    await loadStudentAttendance();
   }
 
   const ownActive = rows.some((row) => row.user_id === session?.user?.id && !row.clock_out);
@@ -349,9 +444,41 @@ function App() {
           <button type="button" className="admin-dashboard-card" onClick={() => navigateTo('admission')}><span className="dashboard-card-icon"><GraduationCap size={22} /></span><span className="dashboard-card-title">Course and Admission Management</span><span className="dashboard-card-description">Manage courses, student admissions and admission history.</span><span className="dashboard-card-link">Open Courses and Admissions →</span></button>
           <button type="button" className="admin-dashboard-card" onClick={() => navigateTo('admission')}><span className="dashboard-card-icon"><Wallet size={22} /></span><span className="dashboard-card-title">Fees, Payments and Reports</span><span className="dashboard-card-description">Review fee schedules, receipts, allocations and available exports.</span><span className="dashboard-card-link">Open Fees and Payments →</span></button>
         </div>
-      </> : isAdmin && (activeView === 'student-management' || activeView === 'student-attendance') ? <>
-        <div className="page-heading"><div><p className="eyebrow">ADMIN CONTROL CENTRE</p><h1>{activeView === 'student-management' ? 'Student Management' : 'Student Attendance'}</h1><p className="subhead">This module is included in the Admin workspace; its dedicated workflow is not implemented yet.</p></div><button className="secondary" onClick={() => navigateTo('admin')}>Back to Admin Dashboard</button></div>
-        <section className="table-card dashboard-role-panel"><h2>{activeView === 'student-management' ? 'Student records' : 'Student attendance register'}</h2><p>{activeView === 'student-management' ? 'Student registration is currently available inside Course and Admission Management. A dedicated student directory and profile-management screen remains to be built.' : 'A dedicated student attendance marking and history screen remains to be built. Existing student_attendance data will be preserved.'}</p></section>
+      </> : isAdmin && activeView === 'student-management' ? <>
+        <div className="page-heading"><div><p className="eyebrow">ADMIN CONTROL CENTRE</p><h1>Student Management</h1><p className="subhead">Register students and review their saved profiles.</p></div><button className="secondary" onClick={() => navigateTo('admin')}>Back to Admin Dashboard</button></div>
+        {error && <p className="message error">{error}</p>}{notice && <p className="message success">{notice}</p>}
+        <section className="table-card dashboard-role-panel">
+          <div className="table-heading"><div><h2>Register student</h2><p>Student profiles are saved in the existing Supabase students table.</p></div><span className="record-count">{studentRows.length} students</span></div>
+          <form className="staff-create-form" onSubmit={createStudent}>
+            <label>Student code<input required maxLength={60} value={studentForm.student_code} onChange={e=>setStudentForm({...studentForm,student_code:e.target.value})} placeholder="e.g. AMAZE001" /></label>
+            <label>Full name<input required maxLength={160} value={studentForm.full_name} onChange={e=>setStudentForm({...studentForm,full_name:e.target.value})} placeholder="Student full name" /></label>
+            <label>Phone<input required maxLength={30} value={studentForm.phone} onChange={e=>setStudentForm({...studentForm,phone:e.target.value})} placeholder="Phone number" /></label>
+            <label>Email<input type="email" maxLength={254} value={studentForm.email} onChange={e=>setStudentForm({...studentForm,email:e.target.value})} placeholder="Optional email" /></label>
+            <button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save student'}</button>
+          </form>
+        </section>
+        <section className="table-card dashboard-role-panel"><div className="table-heading"><div><h2>Student directory</h2><p>Records read directly from Supabase.</p></div><button className="secondary" onClick={loadStudents}>Refresh</button></div>
+          <div className="table-scroll"><table><thead><tr><th>STUDENT CODE</th><th>FULL NAME</th><th>PHONE</th><th>EMAIL</th></tr></thead><tbody>
+            {studentRows.length===0 ? <tr><td className="empty" colSpan={4}>No student records in Supabase yet.</td></tr> : studentRows.map(student=><tr key={student.id}><td>{student.student_code}</td><td>{student.full_name}</td><td>{student.phone}</td><td>{student.email||'—'}</td></tr>)}
+          </tbody></table></div>
+        </section>
+      </> : isAdmin && activeView === 'student-attendance' ? <>
+        <div className="page-heading"><div><p className="eyebrow">ADMIN CONTROL CENTRE</p><h1>Student Attendance</h1><p className="subhead">Mark daily attendance and review the saved register.</p></div><button className="secondary" onClick={() => navigateTo('admin')}>Back to Admin Dashboard</button></div>
+        {error && <p className="message error">{error}</p>}{notice && <p className="message success">{notice}</p>}
+        <section className="table-card dashboard-role-panel"><div className="table-heading"><div><h2>Mark attendance</h2><p>One attendance record per student per date.</p></div><span className="record-count">{studentRows.length} students</span></div>
+          {studentRows.length===0 ? <p className="privacy-note">Add students in Student Management before marking attendance.</p> : <form className="staff-create-form" onSubmit={saveStudentAttendance}>
+            <label>Student<select required value={studentAttendanceForm.student_id} onChange={e=>setStudentAttendanceForm({...studentAttendanceForm,student_id:e.target.value})}><option value="">Choose student</option>{studentRows.map(student=><option key={student.id} value={student.id}>{student.student_code} — {student.full_name}</option>)}</select></label>
+            <label>Date<input required type="date" value={studentAttendanceForm.attendance_date} onChange={e=>setStudentAttendanceForm({...studentAttendanceForm,attendance_date:e.target.value})} /></label>
+            <label>Status<select value={studentAttendanceForm.attendance_status} onChange={e=>setStudentAttendanceForm({...studentAttendanceForm,attendance_status:e.target.value})}>{['present','absent','late','half_day','leave'].map(status=><option key={status} value={status}>{status.replace('_',' ')}</option>)}</select></label>
+            <label>Remarks<input maxLength={500} value={studentAttendanceForm.remarks} onChange={e=>setStudentAttendanceForm({...studentAttendanceForm,remarks:e.target.value})} placeholder="Optional note" /></label>
+            <button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save attendance'}</button>
+          </form>}
+        </section>
+        <section className="table-card dashboard-role-panel"><div className="table-heading"><div><h2>Attendance register</h2><p>Saved student attendance from Supabase.</p></div><button className="secondary" onClick={loadStudentAttendance}>Refresh</button></div>
+          <div className="table-scroll"><table><thead><tr><th>DATE</th><th>STUDENT CODE</th><th>STUDENT</th><th>STATUS</th><th>REMARKS</th></tr></thead><tbody>
+            {studentAttendanceRows.length===0 ? <tr><td className="empty" colSpan={5}>No student attendance records yet.</td></tr> : studentAttendanceRows.map(item=><tr key={item.id}><td>{item.attendance_date}</td><td>{item.students?.student_code||'—'}</td><td>{item.students?.full_name||'—'}</td><td>{item.attendance_status}</td><td>{item.remarks||'—'}</td></tr>)}
+          </tbody></table></div>
+        </section>
       </> : isAdmin && activeView === 'admission' ? <AdmissionModule supabase={supabase} session={session} onSignOut={signOut} onBackToAdmin={() => navigateTo('admin')} embedded /> : isAdmin && activeView === 'accounts' ? <>
         <div className="page-heading"><div><p className="eyebrow">ADMIN VIEW · ACCOUNTS ROLE</p><h1>Accounts Dashboard</h1><p className="subhead">Accounts workspace access is visible to Admin. Operational Accounts permissions remain separate from Admin.</p></div><button className="secondary" onClick={() => navigateTo('dashboard')}>Back to launcher</button></div>
         <section className="table-card dashboard-role-panel"><h2>Accounts workspace</h2><p>Use this view to plan and review the Accounts role. Finance actions and data access for the Accounts login are not enabled by this Admin dashboard shortcut.</p></section>
@@ -369,6 +496,11 @@ function App() {
             <label>Temporary password<input required type="password" minLength={12} value={staffForm.temporary_password} onChange={e => { setError(''); setNotice(''); setStaffForm({...staffForm, temporary_password:e.target.value}); }} placeholder="At least 12 characters" /></label>
             <button className="primary" disabled={busy}><UserPlus size={16} /> {busy ? 'Creating…' : 'Create staff account'}</button>
           </form>
+        </section>
+        <section className="table-card dashboard-role-panel"><div className="table-heading"><div><h2>Staff directory</h2><p>Active Staff-role accounts from Supabase Authentication.</p></div><button className="secondary" onClick={loadStaffUsers}>Refresh</button></div>
+          <div className="table-scroll"><table><thead><tr><th>STAFF NAME</th><th>EMAIL</th><th>CREATED</th><th>LAST SIGN IN</th></tr></thead><tbody>
+            {staffUsers.length===0 ? <tr><td className="empty" colSpan={4}>No Staff-role accounts found.</td></tr> : staffUsers.map(user=><tr key={user.id}><td>{user.full_name||'—'}</td><td>{user.email}</td><td>{user.created_at?new Date(user.created_at).toLocaleDateString():'—'}</td><td>{user.last_sign_in_at?new Date(user.last_sign_in_at).toLocaleString():'Never'}</td></tr>)}
+          </tbody></table></div>
         </section>
       </> : isAdmin && activeView === 'dashboard' ? <>
         <div className="page-heading"><div><p className="eyebrow">ADMIN OVERVIEW</p><h1>Dashboard</h1><p className="subhead">A central view of your institute operations.</p></div></div>
