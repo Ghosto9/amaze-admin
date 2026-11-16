@@ -185,3 +185,15 @@ button.admin-dashboard-card:hover {
 .user-menu{flex-shrink:0}
 @media(max-width:760px){.topbar{align-items:stretch;flex-direction:column;gap:10px;padding:12px 16px}.topbar-actions{width:100%;display:flex;flex-direction:column;align-items:stretch;gap:8px}.primary-nav{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:5px;background:#f4f7f7;border:1px solid #e8eeee;border-radius:14px}.nav-item{min-width:0;min-height:46px;flex-direction:column;gap:3px;padding:6px 3px;border-radius:10px;font-size:11px}.nav-item svg{width:17px;height:17px}.user-menu{width:100%;justify-content:flex-end;gap:9px}.user-email{max-width:min(58vw,260px)}}
 @media(max-width:360px){.nav-item{font-size:10px}.primary-nav{gap:4px}}
+
+
+/* Native horizontal scrolling for the full attendance register on touch devices. */
+.attendance-top-scroll{display:none!important}
+.attendance-table-scroll{display:block;width:100%;max-width:100%;overflow-x:auto!important;overflow-y:hidden!important;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x;scrollbar-width:thin;scrollbar-color:#87939d #edf1f3;isolation:auto;position:relative}
+.attendance-table-scroll::-webkit-scrollbar{height:9px}
+.attendance-table-scroll::-webkit-scrollbar-track{background:#edf1f3;border-radius:8px}
+.attendance-table-scroll::-webkit-scrollbar-thumb{background:#87939d;border:2px solid #edf1f3;border-radius:8px}
+.attendance-table-scroll .attendance-records{transform:none!important;will-change:auto}
+.attendance-records{width:max-content;min-width:100%}
+.attendance-records thead th{position:sticky;top:0;z-index:5}
+@media(max-width:760px){.attendance-table-scroll{margin:0;max-width:100%;touch-action:pan-x}.attendance-records th,.attendance-records td{padding:14px 15px}}
