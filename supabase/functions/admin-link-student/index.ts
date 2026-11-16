@@ -31,7 +31,7 @@ Deno.serve(async (req: Request) => {
   if (authError || !authData.user) return respond(401, { error: "Your session is invalid or expired." });
   if (authData.user.app_metadata?.role !== "admin") return respond(403, { error: "Only Admin can link Student accounts." });
 
-  let payload: { action?: unknown; user_id?: unknown; student_code?: unknown; phone?: unknown };
+  let payload: { action?: unknown; user_id?: unknown };
   try { payload = await req.json(); } catch { return respond(400, { error: "Request body must be valid JSON." }); }
   const adminClient = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
@@ -57,8 +57,6 @@ Deno.serve(async (req: Request) => {
 
   if (payload.action !== "link") return respond(400, { error: "Unsupported action." });
   const userId = typeof payload.user_id === "string" ? payload.user_id.trim() : "";
-  const studentCode = typeof payload.student_code === "string" ? payload.student_code.trim() : "";
-  const phone = typeof payload.phone === "string" ? payload.phone.trim() : "";
   if (!userId) return respond(400, { error: "Choose an existing Student login." });
   const { data: target, error: targetError } = await adminClient.auth.admin.getUserById(userId);
   if (targetError || !target.user) return respond(404, { error: "The selected Auth account was not found." });
@@ -66,36 +64,49 @@ Deno.serve(async (req: Request) => {
   const email = (target.user.email ?? "").toLowerCase();
   if (!email) return respond(400, { error: "The selected Student account has no email address." });
 
-  const { data: alreadyLinked, error: linkedError } = await adminClient.from("students").select("id").eq("auth_user_id", userId).maybeSingle();
+  const { data: alreadyLinked, error: linkedError } = await adminClient.from("students").select("id,student_code").eq("auth_user_id", userId).maybeSingle();
   if (linkedError) return respond(500, { error: "Could not verify the existing Student profile link." });
   if (alreadyLinked) return respond(409, { error: "This Student login is already linked to a profile." });
 
-  const { data: matchingProfile, error: profileError } = await adminClient.from("students").select("id,auth_user_id").eq("email", email).maybeSingle();
+  const { data: matchingProfile, error: profileError } = await adminClient.from("students").select("id,auth_user_id,student_code").eq("email", email).maybeSingle();
   if (profileError) return respond(500, { error: "Could not check for an existing profile with this email." });
   if (matchingProfile?.auth_user_id) return respond(409, { error: "A profile with this email is already linked to another login." });
 
+  let studentCode = matchingProfile?.student_code ?? "";
   if (matchingProfile) {
     const { error: updateError } = await adminClient.from("students").update({ auth_user_id: userId }).eq("id", matchingProfile.id).is("auth_user_id", null);
     if (updateError) return respond(400, { error: "Could not attach the existing Student profile." });
   } else {
-    if (!studentCode || studentCode.length > 60) return respond(400, { error: "Enter the assigned student code (maximum 60 characters)." });
-    if (!phone || phone.length > 30) return respond(400, { error: "Enter a verified phone number (maximum 30 characters)." });
-    const { data: codeMatch, error: codeError } = await adminClient.from("students").select("id").eq("student_code", studentCode).maybeSingle();
-    if (codeError) return respond(500, { error: "Could not validate the student code." });
-    if (codeMatch) return respond(409, { error: "That student code is already assigned." });
-    const fullName = String(target.user.user_metadata?.full_name ?? target.user.user_metadata?.name ?? "Student").trim();
-    const { error: insertError } = await adminClient.from("students").insert({
-      auth_user_id: userId,
-      student_code: studentCode,
-      full_name: fullName || "Student",
-      phone,
-      email,
-    });
-    if (insertError) {
-      const status = insertError.code === "23505" ? 409 : 400;
-      return respond(status, { error: insertError.code === "23505" ? "The student code or email is already registered." : "Could not create the Student Management profile." });
+    const fullName = String(target.user.user_metadata?.full_name ?? target.user.user_metadata?.name ?? "Student").trim() || "Student";
+    let created = false;
+    for (let attempt = 0; attempt < 10 && !created; attempt += 1) {
+      const { data: existingCodes, error: codesError } = await adminClient.from("students").select("student_code").like("student_code", "AMAZE%");
+      if (codesError) return respond(500, { error: "Could not generate a Student code." });
+      const usedCodes = new Set((existingCodes ?? []).map((row: { student_code: string }) => row.student_code));
+      let suffix = 1;
+      while (usedCodes.has(`AMAZE${String(suffix).padStart(3, "0")}`)) suffix += 1;
+      studentCode = `AMAZE${String(suffix).padStart(3, "0")}`;
+      const { error: insertError } = await adminClient.from("students").insert({
+        auth_user_id: userId,
+        student_code: studentCode,
+        full_name: fullName,
+        email,
+        phone: null,
+      });
+      if (!insertError) {
+        created = true;
+      } else if (insertError.code !== "23505") {
+        return respond(400, { error: "Could not create the Student Management profile." });
+      }
     }
+    if (!created) return respond(409, { error: "Could not allocate a unique Student code. Please retry." });
   }
 
-  return respond(200, { ok: true, user_id: userId, email, message: "Existing Student login linked successfully. No new Auth account was created." });
+  return respond(200, {
+    ok: true,
+    user_id: userId,
+    email,
+    student_code: studentCode,
+    message: `Existing Student login linked successfully. Student code: ${studentCode}. No new Auth account was created.`,
+  });
 });
