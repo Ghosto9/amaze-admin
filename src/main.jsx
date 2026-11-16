@@ -359,7 +359,7 @@ function App() {
         <div className="page-heading"><div><p className="eyebrow">ADMIN VIEW · STUDENT ROLE</p><h1>Student Dashboard</h1><p className="subhead">Student dashboard entry point for administrative review.</p></div><button className="secondary" onClick={() => navigateTo('dashboard')}>Back to launcher</button></div>
         <section className="table-card dashboard-role-panel"><h2>Student workspace</h2><p>Student sign-ins continue to see only their own linked admission, fee and attendance information. Admin does not impersonate a student from this screen.</p></section>
       </> : isAdmin && activeView === 'staff' ? <>
-        <div className="page-heading"><div><p className="eyebrow">ADMIN VIEW · STAFF ROLE</p><h1>Staff Dashboard</h1><p className="subhead">Add staff accounts and review team attendance activity.</p></div><button className="secondary" onClick={() => navigateTo('dashboard')}>Back to launcher</button></div>
+        <div className="page-heading"><div><p className="eyebrow">ADMIN VIEW · STAFF ROLE</p><h1>Staff Dashboard</h1><p className="subhead">Add staff accounts and review team attendance activity.</p></div><button className="secondary" onClick={() => navigateTo('admin')}>Back to Admin Dashboard</button></div>
         {error && <p className="message error">{error}</p>}{notice && <p className="message success">{notice}</p>}
         <section className="table-card dashboard-role-panel">
           <div className="table-heading"><div><h2><UserPlus size={17} /> Add staff account</h2><p>Create a secure Staff login. The account is assigned the Staff role by the server.</p></div></div>
