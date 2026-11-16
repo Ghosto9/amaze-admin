@@ -107,6 +107,8 @@ function App() {
   const [showPasswordPanel, setShowPasswordPanel] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [resetTarget, setResetTarget] = useState(null);
+  const [adminResetPassword, setAdminResetPassword] = useState('');
 
 
 
@@ -336,6 +338,25 @@ function App() {
   }
 
 
+  async function adminResetPasswordForUser(event) {
+    event.preventDefault();
+    if (!isAdmin || !resetTarget) return;
+    setError(''); setNotice('');
+    if (adminResetPassword.length < 12) { setError('Temporary password must be at least 12 characters.'); return; }
+    setBusy(true);
+    const { data, error: resetError } = await supabase.functions.invoke('admin-reset-user-password', {
+      body: { user_id: resetTarget.id, new_password: adminResetPassword },
+    });
+    setBusy(false);
+    if (resetError || data?.error) {
+      setError(data?.error || resetError?.message || 'Could not reset this password.');
+      return;
+    }
+    setNotice(`Password reset for ${resetTarget.full_name || resetTarget.email}. Share the temporary password securely.`);
+    setResetTarget(null);
+    setAdminResetPassword('');
+  }
+
   async function createStudent(event) {
     event.preventDefault();
     if (!isAdmin) return;
@@ -515,9 +536,10 @@ function App() {
             <button className="primary" disabled={busy}><UserPlus size={16} /> {busy ? 'Creating…' : 'Create staff account'}</button>
           </form>
         </section>
+        {resetTarget && <section className="table-card dashboard-role-panel"><div className="table-heading"><div><h2>Reset Staff password</h2><p>Set a new temporary password for {resetTarget.full_name || resetTarget.email}.</p></div><button className="secondary" type="button" onClick={() => { setResetTarget(null); setAdminResetPassword(''); }}>Cancel</button></div><form className="staff-create-form" onSubmit={adminResetPasswordForUser}><label>New temporary password<input type="password" required minLength={12} maxLength={128} autoComplete="new-password" value={adminResetPassword} onChange={e=>setAdminResetPassword(e.target.value)} placeholder="At least 12 characters" /></label><button className="primary" disabled={busy}>{busy ? 'Resetting…' : 'Reset password'}</button></form></section>}
         <section className="table-card dashboard-role-panel"><div className="table-heading"><div><h2>Staff directory</h2><p>Active Staff-role accounts from Supabase Authentication.</p></div><button className="secondary" onClick={loadStaffUsers}>Refresh</button></div>
-          <div className="table-scroll"><table><thead><tr><th>STAFF NAME</th><th>EMAIL</th><th>CREATED</th><th>LAST SIGN IN</th></tr></thead><tbody>
-            {staffUsers.length===0 ? <tr><td className="empty" colSpan={4}>No Staff-role accounts found.</td></tr> : staffUsers.map(user=><tr key={user.id}><td>{user.full_name||'—'}</td><td>{user.email}</td><td>{user.created_at?new Date(user.created_at).toLocaleDateString():'—'}</td><td>{user.last_sign_in_at?new Date(user.last_sign_in_at).toLocaleString():'Never'}</td></tr>)}
+          <div className="table-scroll"><table><thead><tr><th>STAFF NAME</th><th>EMAIL</th><th>CREATED</th><th>LAST SIGN IN</th><th>ACTION</th></tr></thead><tbody>
+            {staffUsers.length===0 ? <tr><td className="empty" colSpan={4}>No Staff-role accounts found.</td></tr> : staffUsers.map(user=><tr key={user.id}><td>{user.full_name||'—'}</td><td>{user.email}</td><td>{user.created_at?new Date(user.created_at).toLocaleDateString():'—'}</td><td>{user.last_sign_in_at?new Date(user.last_sign_in_at).toLocaleString():'Never'}</td><td><button type="button" className="secondary" onClick={() => { setResetTarget(user); setAdminResetPassword(''); }}>Reset password</button></td></tr>)}
           </tbody></table></div>
         </section>
       </> : isAdmin && activeView === 'dashboard' ? <>
