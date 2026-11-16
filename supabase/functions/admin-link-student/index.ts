@@ -36,12 +36,13 @@ Deno.serve(async (req: Request) => {
   const adminClient = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
   if (payload.action === "list") {
-    const { data: users, error: usersError } = await adminClient.auth.admin.listUsers({ page: 1, perPage: 1000 });
+    const { data: userData, error: usersError } = await adminClient.auth.admin.listUsers({ page: 1, perPage: 1000 });
     if (usersError) return respond(500, { error: "Could not read Student login accounts." });
+    const authUsers = Array.isArray(userData?.users) ? userData.users : [];
     const { data: profiles, error: profilesError } = await adminClient.from("students").select("id,email,auth_user_id,student_code,full_name,phone");
     if (profilesError) return respond(500, { error: "Could not read Student profiles." });
     const linkedIds = new Set((profiles ?? []).map((p: { auth_user_id: string | null }) => p.auth_user_id).filter(Boolean));
-    const students = (users ?? []).filter((u) => u.app_metadata?.role === "student" && !linkedIds.has(u.id)).map((u) => {
+    const students = authUsers.filter((u) => u.app_metadata?.role === "student" && !linkedIds.has(u.id)).map((u) => {
       const email = (u.email ?? "").toLowerCase();
       const profile = (profiles ?? []).find((p: { email: string | null }) => (p.email ?? "").toLowerCase() === email);
       return {
