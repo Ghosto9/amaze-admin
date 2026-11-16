@@ -481,8 +481,10 @@ function App() {
           <div className="table-heading"><div><h2>Link existing Student login</h2><p>Connect an existing Supabase Student account. This does not create or reset a login.</p></div><span className="record-count">{studentAuthUsers.length} unlinked accounts</span></div>
           {studentAuthUsers.length === 0 ? <p className="privacy-note">No unlinked Student login accounts found. Refresh to check again.</p> : <form className="staff-create-form" onSubmit={linkExistingStudent}>
             <label>Existing Student account<select required value={studentLinkForm.user_id} onChange={e=>setStudentLinkForm({...studentLinkForm,user_id:e.target.value})}><option value="">Choose existing login</option>{studentAuthUsers.map(user=><option key={user.user_id} value={user.user_id}>{user.full_name} — {user.email}{user.profile_exists ? ' (profile exists)' : ' (profile missing)'}</option>)}</select></label>
-            <label>Student code<input required maxLength={60} value={studentLinkForm.student_code} onChange={e=>setStudentLinkForm({...studentLinkForm,student_code:e.target.value})} placeholder="Enter assigned student code" /></label>
-            <label>Phone<input required maxLength={30} value={studentLinkForm.phone} onChange={e=>setStudentLinkForm({...studentLinkForm,phone:e.target.value})} placeholder="Enter verified phone number" /></label>
+            {studentAuthUsers.find(user=>user.user_id===studentLinkForm.user_id)?.profile_exists ? <p className="privacy-note">A Student Management profile already exists for this email. Linking will preserve its existing student details.</p> : <>
+              <label>Student code<input required maxLength={60} value={studentLinkForm.student_code} onChange={e=>setStudentLinkForm({...studentLinkForm,student_code:e.target.value})} placeholder="Enter assigned student code" /></label>
+              <label>Phone<input required maxLength={30} value={studentLinkForm.phone} onChange={e=>setStudentLinkForm({...studentLinkForm,phone:e.target.value})} placeholder="Enter verified phone number" /></label>
+            </>}
             <button className="primary" disabled={busy || !studentLinkForm.user_id}>{busy ? 'Linking…' : 'Link existing Student account'}</button>
           </form>}
         </section>
