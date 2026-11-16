@@ -513,16 +513,15 @@ function App() {
       </> : isAdmin && activeView === 'student-attendance' ? <>
         <div className="page-heading"><div><p className="eyebrow">ADMIN CONTROL CENTRE</p><h1>Student Attendance</h1><p className="subhead">Mark daily attendance and review the saved register.</p></div><button className="secondary" onClick={() => navigateTo('admin')}>Back to Admin Dashboard</button></div>
         {error && <p className="message error">{error}</p>}{notice && <p className="message success">{notice}</p>}
-        <section className="table-card dashboard-role-panel"><div className="table-heading"><div><h2>Mark attendance</h2><p>One attendance record per student per date.</p></div><span className="record-count">{studentRows.length} students</span></div>
-          {studentRows.length===0 ? <p className="privacy-note">Add students in Student Management before marking attendance.</p> : <form className="staff-create-form" onSubmit={saveStudentAttendance}>
+        <section className="table-card dashboard-role-panel student-attendance-workspace"><div className="table-heading"><div><h2>Mark attendance</h2><p>One attendance record per student per date.</p></div><span className="record-count">{studentRows.length} students</span></div>          {studentRows.length===0 ? <p className="privacy-note">Add students in Student Management before marking attendance.</p> : <form className="staff-create-form" onSubmit={saveStudentAttendance}>
             <label>Student<select required value={studentAttendanceForm.student_id} onChange={e=>setStudentAttendanceForm({...studentAttendanceForm,student_id:e.target.value})}><option value="">Choose student</option>{studentRows.map(student=><option key={student.id} value={student.id}>{student.student_code} — {student.full_name}</option>)}</select></label>
             <label>Date<input required type="date" value={studentAttendanceForm.attendance_date} onChange={e=>setStudentAttendanceForm({...studentAttendanceForm,attendance_date:e.target.value})} /></label>
             <label>Status<select value={studentAttendanceForm.attendance_status} onChange={e=>setStudentAttendanceForm({...studentAttendanceForm,attendance_status:e.target.value})}>{['present','absent','late','half_day','leave'].map(status=><option key={status} value={status}>{status.replace('_',' ')}</option>)}</select></label>
             <label>Remarks<input maxLength={500} value={studentAttendanceForm.remarks} onChange={e=>setStudentAttendanceForm({...studentAttendanceForm,remarks:e.target.value})} placeholder="Optional note" /></label>
             <button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save attendance'}</button>
           </form>}
-        </section>
-        <section className="table-card dashboard-role-panel"><div className="table-heading"><div><h2>Attendance register &amp; reports</h2><p>Filter saved student attendance records by date range.</p></div><span className="record-count">{studentAttendanceRows.length} records</span></div>
+          <div className="attendance-workspace-divider" />
+          <div className="table-heading"><div><h2>Attendance register &amp; reports</h2><p>Filter saved student attendance records by date range.</p></div><span className="record-count">{studentAttendanceRows.length} records</span></div>
           <div className="staff-create-form attendance-date-filter">
             <label>From date<input type="date" value={attendanceFromDate} max={attendanceToDate} onChange={e=>setAttendanceFromDate(e.target.value)} /></label>
             <label>To date<input type="date" value={attendanceToDate} min={attendanceFromDate} onChange={e=>setAttendanceToDate(e.target.value)} /></label>
