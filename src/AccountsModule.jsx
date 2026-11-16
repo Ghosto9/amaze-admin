@@ -10,7 +10,7 @@ export default function AccountsModule({ supabase, session, onBack, onBackLabel 
   const role = session?.user?.app_metadata?.role;
   const isAdmin = role === 'admin';
   const isAccounts = role === 'accounts';
-  const [tab, setTab] = useState(isAccounts ? 'expenses' : 'overview');
+  const [tab, setTab] = useState('overview');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -75,6 +75,9 @@ export default function AccountsModule({ supabase, session, onBack, onBackLabel 
   const totalOutstanding = dues.reduce((sum, row) => sum + Math.max(0, Number(row.balance_amount || 0)), 0);
   const approvedExpenses = expenses.filter(row => row.status === 'posted' && row.approval_status === 'approved');
   const totalExpenses = approvedExpenses.reduce((sum, row) => sum + Number(row.amount || 0), 0);
+  const pendingExpenseCount = expenses.filter(row => row.approval_status === 'pending' && row.status === 'submitted').length;
+  const approvedExpenseCount = expenses.filter(row => row.approval_status === 'approved').length;
+  const rejectedExpenseCount = expenses.filter(row => row.approval_status === 'rejected').length;
   const netResult = totalCollections - totalExpenses;
   const unmatchedBank = bankRows.filter(row => row.match_status === 'unmatched').length;
 
@@ -178,7 +181,7 @@ export default function AccountsModule({ supabase, session, onBack, onBackLabel 
   if (isAccounts && (busy || error)) return <main className="accounts-page"><header className="accounts-header"><div><p className="accounts-eyebrow">AMAZE ACCOUNTS</p><h1>Accounts workspace</h1><p>Your sign-in is recognized. Financial access is controlled separately.</p></div><button className="accounts-button quiet" onClick={onBack}>Sign out</button></header><section className="accounts-permission"><h2>Access is safely restricted</h2><p>{busy ? 'Checking approved finance permissions…' : 'Finance permissions have not yet been approved and enabled for this account. No student, admission, receipt, fee balance, allocation, expense or bank records are displayed.'}</p></section></main>;
 
   const tabs = isAccounts
-    ? [['expenses','Expenses']]
+    ? [['overview','Overview'], ['expenses','Expenses']]
     : [
       ['overview','Overview'], ['collections','Collections'], ['outstanding','Outstanding'],
       ['expenses','Expenses'], ['profit-loss','Profit & Loss'], ['reconciliation','Bank Reconciliation'], ['reports','Reports']
@@ -186,14 +189,33 @@ export default function AccountsModule({ supabase, session, onBack, onBackLabel 
 
   return <main className="accounts-page">
     <header className="accounts-header">
-      <div><p className="accounts-eyebrow">AMAZE ACCOUNTS</p><h1>{isAccounts ? 'Expense Entry' : 'Accounts Dashboard'}</h1><p>{isAccounts ? 'Submit expenses for Admin review' : 'Financial operations, fee control and reporting'}</p></div>
+      <div><p className="accounts-eyebrow">AMAZE ACCOUNTS</p><h1>Accounts Dashboard</h1><p>Financial operations, expense control and reporting</p></div>
       <div className="accounts-header-actions"><button className="accounts-button quiet" onClick={onBack}>{onBackLabel}</button><button className="accounts-button" onClick={refresh} disabled={busy}>Refresh</button></div>
     </header>
     {error && <div className="accounts-alert error" role="alert">{isAccounts ? 'Finance permissions have not been approved and enabled for this account. No financial records are displayed.' : error}</div>}
     {notice && <div className="accounts-alert" role="status">{notice}</div>}
     {isAccounts && error && <section className="accounts-permission"><h2>Access is safely restricted</h2><p>Your sign-in is recognized. An administrator must approve the Accounts role's read/write permissions before financial records can be loaded.</p></section>}
     <nav className="accounts-tabs" aria-label="Accounts modules">{tabs.map(([key,label])=><button key={key} className={tab===key?'active':''} onClick={()=>setTab(key)}>{label}</button>)}</nav>
-    {!isAccounts && tab==='overview' && <>
+    {tab==='overview' && (isAccounts ? <>
+      <section className="accounts-kpis">
+        <article><span>Expenses submitted</span><strong>{expenses.length}</strong><small>Your accessible expense register</small></article>
+        <article><span>Pending approval</span><strong>{pendingExpenseCount}</strong><small>Awaiting Admin review</small></article>
+        <article><span>Approved expenses</span><strong>{approvedExpenseCount}</strong><small>Reviewed by Admin</small></article>
+        <article><span>Rejected expenses</span><strong>{rejectedExpenseCount}</strong><small>Review outcome recorded</small></article>
+      </section>
+      <section className="accounts-panel"><div className="accounts-panel-heading"><div><h2>Accounts workspaces</h2><p>Open the expense register or view modules awaiting separate finance permissions.</p></div></div><div className="accounts-module-grid">
+        <button onClick={()=>setTab('expenses')}><strong>Expenses</strong><span>Manually enter expenses and track Admin approval</span><b>Open module →</b></button>
+        {['Collections','Outstanding','Profit & Loss','Bank Reconciliation','Reports'].map(label=><div className="accounts-module-locked" key={label}><strong>{label}</strong><span>Requires separate finance data access approval</span><b>Access restricted</b></div>)}
+      </div></section>
+    </> : <>
+      <section className="accounts-kpis">
+        <article><span>Total collections</span><strong>{money(totalCollections)}</strong><small>Recorded receipts</small></article>
+        <article><span>Outstanding fees</span><strong>{money(totalOutstanding)}</strong><small>Open installment balances</small></article>
+        <article><span>Approved expenses</span><strong>{money(totalExpenses)}</strong><small>Posted expenses only</small></article>
+        <article><span>Net operating result</span><strong>{money(netResult)}</strong><small>Collections less approved expenses</small></article>
+      </section>
+      <section className="accounts-panel"><div className="accounts-panel-heading"><div><h2>Financial workspaces</h2><p>Open a module to review its register and controls.</p></div></div><div className="accounts-module-grid">{tabs.slice(1).map(([key,label])=><button key={key} onClick={()=>setTab(key)}><strong>{label}</strong><span>{key==='collections'?'Receipts and payment modes':key==='outstanding'?'Installments and overdue balances':key==='expenses'?'Expense register and approvals':key==='profit-loss'?'Income and operating result':key==='reconciliation'?'Statement matching and exceptions':'Exports and audit history'}</span><b>Open module →</b></button>)}</div></section>
+    </>)}
       <section className="accounts-kpis">
         <article><span>Total collections</span><strong>{money(totalCollections)}</strong><small>Recorded receipts</small></article>
         <article><span>Outstanding fees</span><strong>{money(totalOutstanding)}</strong><small>Open installment balances</small></article>
