@@ -42,7 +42,7 @@ create table if not exists public.leave_requests (
   leave_type text not null check (leave_type in ('annual', 'sick', 'emergency', 'other')),
   start_date date not null,
   end_date date not null,
-  reason text,
+  reason text not null check (nullif(trim(reason), '') is not null),
   status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
   reviewed_by uuid references auth.users(id) on delete set null,
   reviewed_at timestamptz,
