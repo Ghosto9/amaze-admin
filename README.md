@@ -27,3 +27,5 @@ The manager's **Export Excel CSV** button downloads a UTF-8 CSV that opens direc
 
 Staff and the manager can submit leave requests from the **Leave requests** section. Requests remain pending until an administrator reviews them; managers cannot approve their own request. The leave request table and row-level security policies are included in `supabase/schema.sql` and the versioned migration under `supabase/migrations/`.
 
+Administrators can correct a staff clock-out from the **Recent team activity** table. A correction requires an actual clock-out time and a reason; the database records the original value, corrected value, Admin user ID, and server timestamp in the append-only `attendance_corrections` audit table. The **Clock-out correction history** section is Admin-only. Normal staff clock-in, lunch, and clock-out actions remain unchanged. Apply the versioned attendance-correction migrations in `supabase/migrations/` after the base attendance schema.
+
