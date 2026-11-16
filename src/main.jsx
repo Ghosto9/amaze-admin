@@ -130,7 +130,7 @@ function App() {
 
   async function loadStaffUsers() {
     if (!supabase || !session || !isAdmin) return;
-    const { data, error: loadError } = await supabase.functions.invoke('admin-list-staff', { method: 'GET' });
+    const { data, error: loadError } = await supabase.functions.invoke('admin-list-staff');
     if (loadError) {
       let message = loadError.message || 'Could not load Staff accounts.';
       try {
