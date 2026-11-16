@@ -18,158 +18,49 @@
 .export-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-shrink:0}.export-button{min-height:42px;white-space:nowrap;justify-content:center}@media(max-width:600px){.page-heading{flex-wrap:wrap}.export-actions{width:100%;justify-content:flex-start}.export-button{min-height:40px}}
 
 
-/* Attendance table: keep staff/date identity visible during horizontal scrolling. */
-.attendance-table-scroll{max-width:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-gutter:stable;isolation:isolate}
-.attendance-records{width:max-content;min-width:100%;border-collapse:separate;border-spacing:0}
-.attendance-records th,.attendance-records td{background:#fff}
-.attendance-records thead th{position:relative;z-index:1;background:#fafbfc}
-.attendance-records .staff-col,.attendance-records .date-col{position:sticky;background:#fff;z-index:2;box-shadow:1px 0 0 #e8ecef}
-.attendance-records thead .staff-col,.attendance-records thead .date-col{z-index:4;background:#fafbfc}
-.attendance-records.is-admin .staff-col{left:0;width:180px;min-width:180px;max-width:180px}
-.attendance-records.is-admin .date-col{left:180px;width:140px;min-width:140px}
-.attendance-records.is-staff .date-col{left:0;width:140px;min-width:140px}
-.attendance-table-card .table-heading{position:relative}
+
+/* Recent team activity: keep only Staff Member fixed; Date and later columns scroll. */
+.attendance-table-scroll{
+  width:100%;
+  max-width:100%;
+  overflow-x:auto;
+  overflow-y:visible;
+  overscroll-behavior-x:contain;
+  -webkit-overflow-scrolling:touch;
+}
+.attendance-records{
+  width:max-content;
+  min-width:100%;
+  border-collapse:separate;
+  border-spacing:0;
+}
+.attendance-records th,
+.attendance-records td{white-space:nowrap}
+.attendance-records thead th{
+  position:sticky;
+  top:0;
+  z-index:2;
+  background:#fafbfc;
+}
+.attendance-records.is-admin .staff-col{
+  position:sticky;
+  left:0;
+  z-index:3;
+  width:180px;
+  min-width:180px;
+  max-width:180px;
+  background:#fff;
+  box-shadow:1px 0 0 #e8ecef;
+}
+.attendance-records.is-admin thead .staff-col{
+  z-index:4;
+  background:#fafbfc;
+}
+.attendance-table-card{overflow:hidden}
 @media(max-width:600px){
-  .attendance-records.is-admin .staff-col{width:145px;min-width:145px;max-width:145px}
-  .attendance-records.is-admin .date-col{left:145px;width:125px;min-width:125px}
-  .attendance-records.is-staff .date-col{width:125px;min-width:125px}
-}
-
-
-/* Persistent horizontal control for the wide attendance register. */
-.attendance-top-scroll{display:block;width:100%;height:18px;overflow-x:auto;overflow-y:hidden;background:#f7f9fa;border-top:1px solid #eef1f3;border-bottom:1px solid #eef1f3;scrollbar-width:auto;overscroll-behavior-x:contain}
-.attendance-top-scroll>div{min-width:100%;height:1px}
-.attendance-top-scroll::-webkit-scrollbar{height:12px}
-.attendance-top-scroll::-webkit-scrollbar-track{background:#edf0f2;border-radius:8px}
-.attendance-top-scroll::-webkit-scrollbar-thumb{background:#98a1a9;border:2px solid #edf0f2;border-radius:8px}
-.attendance-top-scroll::-webkit-scrollbar-thumb:hover{background:#737f89}
-
-
-/* Keep attendance column headings visible while the page scrolls vertically.
-   Horizontal movement is driven by the persistent scrollbar above the table. */
-.attendance-table-card{overflow:visible}
-.attendance-table-scroll{width:100%;overflow:clip;position:relative}
-.attendance-table-scroll .attendance-records{transform:translateX(var(--attendance-scroll-offset,0px));will-change:transform}
-.attendance-records thead th{position:sticky;top:0;z-index:5;background:#fafbfc}
-.attendance-records thead .staff-col,.attendance-records thead .date-col{z-index:6;background:#fafbfc}
-
-
-/* Admin dashboard landing page */
-.admin-dashboard-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
-  margin: 26px 0;
-}
-.admin-dashboard-card {
-  min-height: 190px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 11px;
-  padding: 24px;
-  border: 1px solid #e4eaf0;
-  border-radius: 18px;
-  background: #fff;
-  color: #263548;
-  text-align: left;
-  font: inherit;
-}
-button.admin-dashboard-card {
-  cursor: pointer;
-  transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
-}
-button.admin-dashboard-card:hover {
-  border-color: #85b9ae;
-  box-shadow: 0 10px 28px rgba(24, 55, 77, .08);
-  transform: translateY(-2px);
-}
-.dashboard-card-icon {
-  width: 42px;
-  height: 42px;
-  display: grid;
-  place-items: center;
-  border-radius: 12px;
-  color: #087f68;
-  background: #eaf5f1;
-}
-.dashboard-card-title {
-  font-size: 18px;
-  font-weight: 700;
-}
-.dashboard-card-description {
-  color: #748296;
-  font-size: 14px;
-  line-height: 1.55;
-}
-.dashboard-card-link {
-  margin-top: auto;
-  color: #087f68;
-  font-size: 13px;
-  font-weight: 700;
-}
-.dashboard-card-note {
-  margin-top: auto;
-  color: #8a96a5;
-  font-size: 12px;
-  font-weight: 600;
-}
-.dashboard-info-card {
-  background: #fbfcfd;
-}
-.dashboard-stats {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-@media (max-width: 700px) {
-  .admin-dashboard-grid,
-  .dashboard-stats {
-    grid-template-columns: 1fr;
-  }
-  .admin-dashboard-card {
-    min-height: 160px;
-    padding: 20px;
+  .attendance-records.is-admin .staff-col{
+    width:145px;
+    min-width:145px;
+    max-width:145px;
   }
 }
-
-
-/* Admin role-dashboard launcher and staff onboarding */
-.dashboard-quick-actions{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 28px}
-.dashboard-role-panel{padding:0 22px 22px;margin-bottom:20px}
-.dashboard-role-panel>h2{font:700 16px Manrope,sans-serif;margin:22px 0 8px}
-.dashboard-role-panel>p{color:#748296;font-size:13px;line-height:1.65;margin:0}
-.staff-create-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding:0 22px 22px;align-items:end}
-.staff-create-form label{display:grid;gap:7px;color:#45515f;font-size:12px;font-weight:600}
-.staff-create-form input{height:42px;min-width:0;border:1px solid #e1e6eb;border-radius:8px;padding:0 11px;background:#fff;color:#354454;font:inherit;font-size:13px}
-.staff-create-form input:focus{outline:2px solid #16815d30;border-color:#16815d}
-.staff-create-form button{min-height:42px;grid-column:1/-1;justify-self:start}
-@media(max-width:800px){.staff-create-form{grid-template-columns:1fr}.staff-create-form button{grid-column:auto;width:100%}}
-
-
-/* Amaze-branded common sign-in screen */
-.amaze-login-brand{display:flex;align-items:center;gap:13px;margin-bottom:28px}
-.amaze-logo-symbol{width:58px;height:58px;flex:0 0 58px}
-.amaze-login-wordmark{display:flex;flex-direction:column;line-height:1.05}
-.amaze-login-wordmark strong{font-size:25px;letter-spacing:-.8px;color:#147fa8;font-weight:800}
-.amaze-login-wordmark span{font-size:11px;letter-spacing:1.5px;text-transform:lowercase;color:#64748b;margin-top:5px}
-.login-card .eyebrow{letter-spacing:2px;font-weight:700}
-.login-card h1{margin-top:10px}
-.password-field{position:relative;display:flex;align-items:center}
-.password-field input{width:100%;padding-right:72px}
-.password-visibility{position:absolute;right:10px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:#087f68;font:600 13px inherit;cursor:pointer;padding:8px}
-.login-actions{display:flex;justify-content:flex-end;margin:0 0 14px}
-.forgot-password{border:0;background:transparent;color:#087f68;font:600 13px inherit;cursor:pointer;padding:4px 0}
-.forgot-password:disabled,.password-visibility:disabled{opacity:.55;cursor:not-allowed}
-
-/* Consistent Amaze Coding Solutions identity across every workspace */
-.amaze-brand{display:inline-flex;align-items:center;gap:13px;color:inherit;text-decoration:none;white-space:nowrap}
-.amaze-brand-symbol{width:58px;height:58px;flex:0 0 58px;object-fit:contain}
-.amaze-brand-copy{display:flex;flex-direction:column;line-height:1.02}
-.amaze-brand-copy strong{font:800 25px Manrope,sans-serif;letter-spacing:-.8px;color:#147fa8}
-.amaze-brand-copy>span{font:500 11px 'DM Sans',sans-serif;letter-spacing:1.5px;color:#64748b;margin-top:5px}
-.amaze-brand.compact{gap:9px}
-.amaze-brand.compact .amaze-brand-symbol{width:42px;height:42px;flex-basis:42px}
-.amaze-brand.compact .amaze-brand-copy strong{font-size:19px}
-.amaze-brand.compact .amaze-brand-copy>span{font-size:9px;letter-spacing:1px;margin-top:3px}
-.amaze-brand.compact .wordmark{gap:0}
-.amaze-page-heading{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
-@media(max-width:600px){.amaze-brand-symbol{width:48px;height:48px;flex-basis:48px}.amaze-brand-copy strong{font-size:22px}}
