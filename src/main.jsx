@@ -353,12 +353,11 @@ function App() {
     await loadStudents();
   }
 
-  async function linkExistingStudent(event) {
-    event.preventDefault();
-    if (!isAdmin || !studentLinkForm.user_id) return;
+  async function linkExistingStudent(userId) {
+    if (!isAdmin || !userId) return;
     setError(''); setNotice(''); setBusy(true);
     const { data, error: linkError } = await supabase.functions.invoke('admin-link-student', {
-      body: { action: 'link', user_id: studentLinkForm.user_id, student_code: studentLinkForm.student_code.trim(), phone: studentLinkForm.phone.trim() },
+      body: { action: 'link', user_id: userId },
     });
     setBusy(false);
     if (linkError || data?.error) {
@@ -366,7 +365,6 @@ function App() {
       return;
     }
     setNotice(data?.message || 'Existing Student login linked to the Student Management profile.');
-    setStudentLinkForm({ user_id: '', student_code: '', phone: '' });
     await Promise.all([loadStudents(), loadStudentAuthUsers()]);
   }
 
@@ -478,15 +476,13 @@ function App() {
         <div className="page-heading"><div><p className="eyebrow">ADMIN CONTROL CENTRE</p><h1>Student Management</h1><p className="subhead">Register students and review their saved profiles.</p></div><button className="secondary" onClick={() => navigateTo('admin')}>Back to Admin Dashboard</button></div>
         {error && <p className="message error">{error}</p>}{notice && <p className="message success">{notice}</p>}
         <section className="table-card dashboard-role-panel">
-          <div className="table-heading"><div><h2>Link existing Student login</h2><p>Connect an existing Supabase Student account. This does not create or reset a login.</p></div><span className="record-count">{studentAuthUsers.length} unlinked accounts</span></div>
-          {studentAuthUsers.length === 0 ? <p className="privacy-note">No unlinked Student login accounts found. Refresh to check again.</p> : <form className="staff-create-form" onSubmit={linkExistingStudent}>
-            <label>Existing Student account<select required value={studentLinkForm.user_id} onChange={e=>setStudentLinkForm({...studentLinkForm,user_id:e.target.value})}><option value="">Choose existing login</option>{studentAuthUsers.map(user=><option key={user.user_id} value={user.user_id}>{user.full_name} — {user.email}{user.profile_exists ? ' (profile exists)' : ' (profile missing)'}</option>)}</select></label>
-            {studentAuthUsers.find(user=>user.user_id===studentLinkForm.user_id)?.profile_exists ? <p className="privacy-note">A Student Management profile already exists for this email. Linking will preserve its existing student details.</p> : <>
-              <label>Student code<input required maxLength={60} value={studentLinkForm.student_code} onChange={e=>setStudentLinkForm({...studentLinkForm,student_code:e.target.value})} placeholder="Enter assigned student code" /></label>
-              <label>Phone<input required maxLength={30} value={studentLinkForm.phone} onChange={e=>setStudentLinkForm({...studentLinkForm,phone:e.target.value})} placeholder="Enter verified phone number" /></label>
-            </>}
-            <button className="primary" disabled={busy || !studentLinkForm.user_id}>{busy ? 'Linking…' : 'Link existing Student account'}</button>
-          </form>}
+          <div className="table-heading"><div><h2>Existing Student accounts</h2><p>Connect an existing login to Student Management. Student codes are generated automatically; phone details can be added later.</p></div><span className="record-count">{studentAuthUsers.length} to link</span></div>
+          {studentAuthUsers.length === 0 ? <p className="privacy-note">All Student login accounts are linked, or no unlinked accounts were found.</p> : <div className="student-link-list">
+            {studentAuthUsers.map(user => <article className="student-link-card" key={user.user_id}>
+              <div className="student-link-identity"><span className="avatar">{(user.full_name || 'S')[0].toUpperCase()}</span><div><strong>{user.full_name || 'Student'}</strong><span>{user.email}</span><small>{user.profile_exists ? 'Existing profile found — details will be preserved' : 'No profile yet — a new profile will be created'}</small></div></div>
+              <button className="primary" type="button" disabled={busy} onClick={() => linkExistingStudent(user.user_id)}>{busy ? 'Linking…' : 'Link student'}</button>
+            </article>)}
+          </div>}
         </section>
         <section className="table-card dashboard-role-panel">
           <div className="table-heading"><div><h2>Register student</h2><p>Student profiles are saved in the existing Supabase students table.</p></div><span className="record-count">{studentRows.length} students</span></div>
@@ -500,7 +496,7 @@ function App() {
         </section>
         <section className="table-card dashboard-role-panel"><div className="table-heading"><div><h2>Student directory</h2><p>Records read directly from Supabase.</p></div><button className="secondary" onClick={loadStudents}>Refresh</button></div>
           <div className="table-scroll"><table><thead><tr><th>STUDENT CODE</th><th>FULL NAME</th><th>PHONE</th><th>EMAIL</th><th>LOGIN LINK</th></tr></thead><tbody>
-            {studentRows.length===0 ? <tr><td className="empty" colSpan={5}>No student records in Supabase yet.</td></tr> : studentRows.map(student=><tr key={student.id}><td>{student.student_code}</td><td>{student.full_name}</td><td>{student.phone}</td><td>{student.email||'—'}</td><td>{student.auth_user_id ? 'Linked' : 'Not linked'}</td></tr>)}
+            {studentRows.length===0 ? <tr><td className="empty" colSpan={5}>No student records in Supabase yet.</td></tr> : studentRows.map(student=><tr key={student.id}><td>{student.student_code}</td><td>{student.full_name}</td><td>{student.phone || '—'}</td><td>{student.email||'—'}</td><td>{student.auth_user_id ? 'Linked' : 'Not linked'}</td></tr>)}
           </tbody></table></div>
         </section>
       </> : isAdmin && activeView === 'student-attendance' ? <>
