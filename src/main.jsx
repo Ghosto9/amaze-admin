@@ -377,7 +377,7 @@ function App() {
     const payload = {
       student_code: studentForm.student_code.trim(),
       full_name: studentForm.full_name.trim(),
-      phone: studentForm.phone.trim(),
+      phone: studentForm.phone.trim() || null,
       email: studentForm.email.trim() || null,
     };
     const { error: insertError } = await supabase.from('students').insert(payload);
@@ -414,7 +414,8 @@ function App() {
     await loadStudentAttendance();
   }
 
-  const ownActive = rows.some((row) => row.user_id === session?.user?.id && !row.clock_out);
+  const ownActiveRow = rows.find((row) => row.user_id === session?.user?.id && !row.clock_out) ?? null;
+  const ownActive = Boolean(ownActiveRow);
   const todaysCount = useMemo(() => rows.filter((row) => new Date(row.clock_in).toDateString() === now.toDateString()).length, [rows, now]);
 
   function exportCsv() {
@@ -504,7 +505,7 @@ function App() {
           <form className="staff-create-form" onSubmit={createStudent}>
             <label>Student code<input required maxLength={60} value={studentForm.student_code} onChange={e=>setStudentForm({...studentForm,student_code:e.target.value})} placeholder="e.g. AMAZE001" /></label>
             <label>Full name<input required maxLength={160} value={studentForm.full_name} onChange={e=>setStudentForm({...studentForm,full_name:e.target.value})} placeholder="Student full name" /></label>
-            <label>Phone<input required maxLength={30} value={studentForm.phone} onChange={e=>setStudentForm({...studentForm,phone:e.target.value})} placeholder="Phone number" /></label>
+            <label>Phone<input maxLength={30} value={studentForm.phone} onChange={e=>setStudentForm({...studentForm,phone:e.target.value})} placeholder="Phone number" /></label>
             <label>Email<input type="email" maxLength={254} value={studentForm.email} onChange={e=>setStudentForm({...studentForm,email:e.target.value})} placeholder="Optional email" /></label>
             <button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save student'}</button>
           </form>
