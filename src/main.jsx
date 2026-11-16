@@ -102,8 +102,6 @@ function App() {
   const [staffUsers, setStaffUsers] = useState([]);
   const [studentRows, setStudentRows] = useState([]);
   const [studentAttendanceRows, setStudentAttendanceRows] = useState([]);
-  const [studentAuthUsers, setStudentAuthUsers] = useState([]);
-  const [studentLinkForm, setStudentLinkForm] = useState({ user_id: '', student_code: '', phone: '' });
   const [studentForm, setStudentForm] = useState({ student_code: '', full_name: '', phone: '', email: '' });
   const [studentAttendanceForm, setStudentAttendanceForm] = useState({ student_id: '', attendance_date: new Date().toISOString().slice(0, 10), attendance_status: 'present', remarks: '' });
 
@@ -154,16 +152,6 @@ function App() {
     else setStudentRows(data ?? []);
   }
 
-  async function loadStudentAuthUsers() {
-    if (!supabase || !session || !isAdmin) return;
-    const { data, error: loadError } = await supabase.functions.invoke('admin-link-student', { body: { action: 'list' } });
-    if (loadError || data?.error) {
-      setError(data?.error || loadError?.message || 'Could not load existing Student login accounts.');
-      return;
-    }
-    setStudentAuthUsers(data?.students ?? []);
-  }
-
   async function loadStudentAttendance() {
     if (!supabase || !session || !isAdmin) return;
     const { data, error: loadError } = await supabase.from('student_attendance')
@@ -179,7 +167,6 @@ function App() {
 
   useEffect(() => {
     if (isAdmin && (activeView === 'student-management' || activeView === 'student-attendance')) loadStudents();
-    if (isAdmin && activeView === 'student-management') loadStudentAuthUsers();
     if (isAdmin && activeView === 'student-attendance') loadStudentAttendance();
   }, [session, isAdmin, activeView]);
 
@@ -353,21 +340,6 @@ function App() {
     await loadStudents();
   }
 
-  async function linkExistingStudent(userId) {
-    if (!isAdmin || !userId) return;
-    setError(''); setNotice(''); setBusy(true);
-    const { data, error: linkError } = await supabase.functions.invoke('admin-link-student', {
-      body: { action: 'link', user_id: userId },
-    });
-    setBusy(false);
-    if (linkError || data?.error) {
-      setError(data?.error || linkError?.message || 'Could not link the existing Student account.');
-      return;
-    }
-    setNotice(data?.message || 'Existing Student login linked to the Student Management profile.');
-    await Promise.all([loadStudents(), loadStudentAuthUsers()]);
-  }
-
   async function saveStudentAttendance(event) {
     event.preventDefault();
     if (!isAdmin || !studentAttendanceForm.student_id) return;
@@ -475,15 +447,6 @@ function App() {
       </> : isAdmin && activeView === 'student-management' ? <>
         <div className="page-heading"><div><p className="eyebrow">ADMIN CONTROL CENTRE</p><h1>Student Management</h1><p className="subhead">Register students and review their saved profiles.</p></div><button className="secondary" onClick={() => navigateTo('admin')}>Back to Admin Dashboard</button></div>
         {error && <p className="message error">{error}</p>}{notice && <p className="message success">{notice}</p>}
-        <section className="table-card dashboard-role-panel">
-          <div className="table-heading"><div><h2>Existing Student accounts</h2><p>Connect an existing login to Student Management. Student codes are generated automatically; phone details can be added later.</p></div><span className="record-count">{studentAuthUsers.length} to link</span></div>
-          {studentAuthUsers.length === 0 ? <p className="privacy-note">All Student login accounts are linked, or no unlinked accounts were found.</p> : <div className="student-link-list">
-            {studentAuthUsers.map(user => <article className="student-link-card" key={user.user_id}>
-              <div className="student-link-identity"><span className="avatar">{(user.full_name || 'S')[0].toUpperCase()}</span><div><strong>{user.full_name || 'Student'}</strong><span>{user.email}</span><small>{user.profile_exists ? 'Existing profile found — details will be preserved' : 'No profile yet — a new profile will be created'}</small></div></div>
-              <button className="primary" type="button" disabled={busy} onClick={() => linkExistingStudent(user.user_id)}>{busy ? 'Linking…' : 'Link student'}</button>
-            </article>)}
-          </div>}
-        </section>
         <section className="table-card dashboard-role-panel">
           <div className="table-heading"><div><h2>Register student</h2><p>Student profiles are saved in the existing Supabase students table.</p></div><span className="record-count">{studentRows.length} students</span></div>
           <form className="staff-create-form" onSubmit={createStudent}>
