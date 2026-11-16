@@ -59,9 +59,6 @@ Deno.serve(async (req: Request) => {
   const studentCode = typeof payload.student_code === "string" ? payload.student_code.trim() : "";
   const phone = typeof payload.phone === "string" ? payload.phone.trim() : "";
   if (!userId) return respond(400, { error: "Choose an existing Student login." });
-  if (!studentCode || studentCode.length > 60) return respond(400, { error: "Enter the assigned student code (maximum 60 characters)." });
-  if (!phone || phone.length > 30) return respond(400, { error: "Enter a verified phone number (maximum 30 characters)." });
-
   const { data: target, error: targetError } = await adminClient.auth.admin.getUserById(userId);
   if (targetError || !target.user) return respond(404, { error: "The selected Auth account was not found." });
   if (target.user.app_metadata?.role !== "student") return respond(400, { error: "The selected account does not have the Student role." });
@@ -72,12 +69,7 @@ Deno.serve(async (req: Request) => {
   if (linkedError) return respond(500, { error: "Could not verify the existing Student profile link." });
   if (alreadyLinked) return respond(409, { error: "This Student login is already linked to a profile." });
 
-  const { data: codeMatch, error: codeError } = await adminClient.from("students").select("id").eq("student_code", studentCode).maybeSingle();
-  if (codeError) return respond(500, { error: "Could not validate the student code." });
-  if (codeMatch) return respond(409, { error: "That student code is already assigned." });
-
-  const fullName = String(target.user.user_metadata?.full_name ?? target.user.user_metadata?.name ?? "Student").trim();
-  const { data: matchingProfile, error: profileError } = await adminClient.from("students").select("id,auth_user_id").ilike("email", email).maybeSingle();
+  const { data: matchingProfile, error: profileError } = await adminClient.from("students").select("id,auth_user_id").eq("email", email).maybeSingle();
   if (profileError) return respond(500, { error: "Could not check for an existing profile with this email." });
   if (matchingProfile?.auth_user_id) return respond(409, { error: "A profile with this email is already linked to another login." });
 
@@ -85,6 +77,12 @@ Deno.serve(async (req: Request) => {
     const { error: updateError } = await adminClient.from("students").update({ auth_user_id: userId }).eq("id", matchingProfile.id).is("auth_user_id", null);
     if (updateError) return respond(400, { error: "Could not attach the existing Student profile." });
   } else {
+    if (!studentCode || studentCode.length > 60) return respond(400, { error: "Enter the assigned student code (maximum 60 characters)." });
+    if (!phone || phone.length > 30) return respond(400, { error: "Enter a verified phone number (maximum 30 characters)." });
+    const { data: codeMatch, error: codeError } = await adminClient.from("students").select("id").eq("student_code", studentCode).maybeSingle();
+    if (codeError) return respond(500, { error: "Could not validate the student code." });
+    if (codeMatch) return respond(409, { error: "That student code is already assigned." });
+    const fullName = String(target.user.user_metadata?.full_name ?? target.user.user_metadata?.name ?? "Student").trim();
     const { error: insertError } = await adminClient.from("students").insert({
       auth_user_id: userId,
       student_code: studentCode,
