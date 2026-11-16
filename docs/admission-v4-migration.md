@@ -1,17 +1,20 @@
 # Admission V4 migration and rollback
 
-## Preconditions
-1. Obtain an isolated Supabase staging project or database branch and confirm the cost/approval.
-2. Export a fresh read-only schema, grants, policies, triggers, constraints and migration ledger.
-3. Confirm the live baseline matches the migration preflight. The current production read-only inspection found `attendance` and `leave_requests`, their expected columns and six expected RLS policies, with no Admission tables.
-4. Ensure migration execution can assign the four SECURITY DEFINER RPCs to `postgres`.
-5. Run the migration on staging and all role/workflow tests before production planning.
+## Schema minimization migration
+The branch adds `supabase/migrations/20261116090000_admission_v4_schema_minimization.sql`. It is a single transaction and removes exactly these five columns after replacing their dependencies:
 
-## Apply in staging
-Apply `supabase/migrations/20261114150000_admission_v4.sql` with the Supabase migration workflow. The initial DO block checks existing tables, required columns, RLS, staff policy names, and object collisions before any Admission DDL. The migration is additive: it never drops/recreates existing staff tables or deletes history.
+- `admissions.discount_amount`
+- `admissions.net_fee`
+- `admissions.cancellation_note`
+- `payment_allocations.reversal_reason`
+- `courses.description`
 
-## Rollback
-- If the migration transaction fails, PostgreSQL rolls back the whole migration; inspect the error and baseline before retrying.
-- After commit, do not drop tables or delete Admission records as a rollback. Disable/hide the Admission UI or revoke RPC execute access in a reviewed forward migration, then restore the previous frontend deployment if needed.
-- Preserve all admissions, receipts, correction events, allocations, reversals, cancellation and attendance history. Use a forward repair migration for schema defects.
-- Production rollback requires a separate reviewed plan and explicit final approval.
+The migration preserves the Admin-only admission RPC and atomic installment creation, enforces installment totals against `course_fee`, preserves empty schedules for zero-fee admissions, copies historical reversal explanations into `entry_note`, and keeps allocation rows append-only. It replaces the fee schedule trigger so an update that changes `fee_dues.admission_id` validates both the old and new admission. It does not use `CASCADE` and does not change RLS policies.
+
+## Verification status
+The live project was inspected read-only. The five legacy columns are present in its current schema, Admission tables have RLS enabled, and the source dependency review found no views referencing those legacy columns. The production migration has **not** been applied. No isolated staging project/database was available in this session, so migration parsing/runtime, role-based tests, and browser workflows remain unverified.
+
+## Apply and rollback
+Run this migration only on an isolated staging database first and verify the schema, RPC ACLs/owners, RLS, zero-fee and fee-schedule invariants, payment reversal history, and role-based negative tests. Do not replay the original Admission V4 migration.
+
+If the transaction fails, PostgreSQL rolls back all of its DDL and data updates. After a successful staging run, any repair should be a reviewed forward migration; do not delete admissions, receipts, reversals, cancellation history, or other records. Production execution requires the separate explicit approval specified for this task.
