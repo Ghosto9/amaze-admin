@@ -6,7 +6,7 @@ const money = value => new Intl.NumberFormat('en-IN', { style: 'currency', curre
 const dateLabel = value => value ? new Date(value).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : '—';
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
-export default function AccountsModule({ supabase, session, onBack }) {
+export default function AccountsModule({ supabase, session, onBack, onBackLabel = 'Back to Dashboard' }) {
   const role = session?.user?.app_metadata?.role;
   const isAdmin = role === 'admin';
   const isAccounts = role === 'accounts';
@@ -123,6 +123,8 @@ export default function AccountsModule({ supabase, session, onBack }) {
     // Data is shown only when the database independently authorizes the Accounts role through RLS.
   }
 
+  if (isAccounts && (busy || error)) return <main className="accounts-page"><header className="accounts-header"><div><p className="accounts-eyebrow">AMAZE ACCOUNTS</p><h1>Accounts workspace</h1><p>Your sign-in is recognized. Financial access is controlled separately.</p></div><button className="accounts-button quiet" onClick={onBack}>Sign out</button></header><section className="accounts-permission"><h2>Access is safely restricted</h2><p>{busy ? 'Checking approved finance permissions…' : 'Finance permissions have not yet been approved and enabled for this account. No student, admission, receipt, fee balance, allocation, expense or bank records are displayed.'}</p></section></main>;
+
   const tabs = [
     ['overview','Overview'], ['collections','Collections'], ['outstanding','Outstanding'],
     ['expenses','Expenses'], ['profit-loss','Profit & Loss'], ['reconciliation','Bank Reconciliation'], ['reports','Reports']
@@ -131,7 +133,7 @@ export default function AccountsModule({ supabase, session, onBack }) {
   return <main className="accounts-page">
     <header className="accounts-header">
       <div><p className="accounts-eyebrow">AMAZE ACCOUNTS</p><h1>Accounts Dashboard</h1><p>Financial operations, fee control and reporting</p></div>
-      <div className="accounts-header-actions"><button className="accounts-button quiet" onClick={onBack}>Back to Dashboard</button><button className="accounts-button" onClick={refresh} disabled={busy}>Refresh</button></div>
+      <div className="accounts-header-actions"><button className="accounts-button quiet" onClick={onBack}>{onBackLabel}</button><button className="accounts-button" onClick={refresh} disabled={busy}>Refresh</button></div>
     </header>
     {error && <div className="accounts-alert error" role="alert">{isAccounts ? 'Finance permissions have not been approved and enabled for this account. No financial records are displayed.' : error}</div>}
     {notice && <div className="accounts-alert" role="status">{notice}</div>}
