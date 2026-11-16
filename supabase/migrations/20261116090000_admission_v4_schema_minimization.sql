@@ -30,6 +30,22 @@ $preflight$;
 alter table public.admissions drop constraint admissions_check;
 alter table public.payment_allocations drop constraint payment_allocations_check;
 
+-- Preserve historical reversal explanations before removing their legacy storage.
+alter table public.payment_allocations disable trigger payment_allocations_append_only;
+update public.payment_allocations
+set entry_note=coalesce(entry_note,reversal_reason)
+where entry_type='reversal';
+alter table public.payment_allocations enable trigger payment_allocations_append_only;
+
+alter table public.payment_allocations
+  add constraint payment_allocations_check
+  check (
+    (entry_type='allocation' and reverses_allocation_id is null)
+    or
+    (entry_type='reversal' and reverses_allocation_id is not null
+      and nullif(btrim(entry_note),'') is not null)
+  );
+
 drop trigger admissions_freeze_contract on public.admissions;
 create trigger admissions_freeze_contract
   before update of course_fee on public.admissions
