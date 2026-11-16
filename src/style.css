@@ -173,3 +173,15 @@ button.admin-dashboard-card:hover {
 .amaze-brand.compact .wordmark{gap:0}
 .amaze-page-heading{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
 @media(max-width:600px){.amaze-brand-symbol{width:48px;height:48px;flex-basis:48px}.amaze-brand-copy strong{font-size:22px}}
+
+
+/* Responsive primary navigation: full-width, touch-friendly tabs on phones. */
+.topbar{height:auto;min-height:76px;gap:20px;padding:10px max(calc((100vw - 1100px)/2),28px)}
+.topbar-actions{display:flex;align-items:center;justify-content:flex-end;gap:18px;min-width:0;flex:1}
+.primary-nav{display:flex;align-items:center;gap:6px;min-width:0}
+.nav-item{min-height:42px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:9px 14px;border:1px solid transparent;border-radius:11px;background:transparent;color:#536273;font-size:13px;font-weight:700;white-space:nowrap;transition:background .16s,border-color .16s,color .16s}
+.nav-item:hover{background:#f3f7f6;color:#087f68}
+.nav-item.active{background:#eaf5f1;border-color:#cfe7dd;color:#087f68}
+.user-menu{flex-shrink:0}
+@media(max-width:760px){.topbar{align-items:stretch;flex-direction:column;gap:10px;padding:12px 16px}.topbar-actions{width:100%;display:flex;flex-direction:column;align-items:stretch;gap:8px}.primary-nav{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:5px;background:#f4f7f7;border:1px solid #e8eeee;border-radius:14px}.nav-item{min-width:0;min-height:46px;flex-direction:column;gap:3px;padding:6px 3px;border-radius:10px;font-size:11px}.nav-item svg{width:17px;height:17px}.user-menu{width:100%;justify-content:flex-end;gap:9px}.user-email{max-width:min(58vw,260px)}}
+@media(max-width:360px){.nav-item{font-size:10px}.primary-nav{gap:4px}}
