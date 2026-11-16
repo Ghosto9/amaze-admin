@@ -33,6 +33,23 @@ function timeOnly(value) {
   }).format(value);
 }
 
+function indiaDateTimeLocal(value) {
+  if (!value) return '';
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(new Date(value)).reduce((result, part) => {
+    if (part.type !== 'literal') result[part.type] = part.value;
+    return result;
+  }, {});
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
+}
+
+function indiaLocalToIso(value) {
+  if (!value) return null;
+  return new Date(`${value}:00+05:30`).toISOString();
+}
+
 function lunchMilliseconds(row, currentTime = new Date()) {
   if (!row?.lunch_start) return 0;
   const start = new Date(row.lunch_start).getTime();
@@ -90,6 +107,10 @@ function App() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [now, setNow] = useState(new Date());
+  const [correctionTarget, setCorrectionTarget] = useState(null);
+  const [correctedClockOut, setCorrectedClockOut] = useState('');
+  const [correctionReason, setCorrectionReason] = useState('');
+  const [correctionRows, setCorrectionRows] = useState([]);
   const isAdmin = session?.user?.app_metadata?.role === 'admin';
 
   useEffect(() => {
@@ -119,7 +140,23 @@ function App() {
     else setLeaveRows(data ?? []);
   }
 
-  useEffect(() => { loadRows(); loadLeaveRows(); }, [session, isAdmin]);
+  async function loadCorrectionRows() {
+    if (!supabase || !session || !isAdmin) return;
+    const { data, error: loadError } = await supabase
+      .from('attendance_corrections')
+      .select('*')
+      .order('corrected_at', { ascending: false })
+      .limit(300);
+    if (loadError) setError(loadError.message);
+    else setCorrectionRows(data ?? []);
+  }
+
+  useEffect(() => {
+    loadRows();
+    loadLeaveRows();
+    if (isAdmin) loadCorrectionRows();
+    else setCorrectionRows([]);
+  }, [session, isAdmin]);
 
   async function signOut() {
     setError('');
@@ -167,6 +204,37 @@ function App() {
     setBusy(false);
     if (actionError) setError(actionError.message);
     else { setNotice('You are clocked out.'); await loadRows(); }
+  }
+
+  function openClockOutCorrection(row) {
+    setError('');
+    setNotice('');
+    setCorrectionTarget(row);
+    setCorrectedClockOut(indiaDateTimeLocal(row.clock_out));
+    setCorrectionReason('');
+  }
+
+  async function submitClockOutCorrection(event) {
+    event.preventDefault();
+    if (!correctionTarget || !correctedClockOut || !correctionReason.trim()) return;
+    setError('');
+    setNotice('');
+    setBusy(true);
+    const { error: correctionError } = await supabase.rpc('admin_correct_attendance_clock_out', {
+      p_attendance_id: correctionTarget.id,
+      p_corrected_clock_out: indiaLocalToIso(correctedClockOut),
+      p_correction_reason: correctionReason.trim(),
+    });
+    setBusy(false);
+    if (correctionError) {
+      setError(correctionError.message);
+      return;
+    }
+    setCorrectionTarget(null);
+    setCorrectedClockOut('');
+    setCorrectionReason('');
+    setNotice('Clock-out corrected. The original time and correction details are saved in the audit history.');
+    await Promise.all([loadRows(), loadCorrectionRows()]);
   }
 
   async function startLunch() {
@@ -325,7 +393,9 @@ function App() {
           </tr>)}
         </tbody></table></div>
       </section>
-      <section className="table-card"><div className="table-heading"><div><h2>{isAdmin ? 'Recent team activity' : 'Recent shifts'}</h2><p>{isAdmin ? 'Latest clock-ins from your team' : 'Your latest clock-in and clock-out times'}</p></div><span className="record-count">{rows.length} records</span></div><div className="table-scroll"><table><thead><tr>{isAdmin && <th>STAFF MEMBER</th>}<th>DATE</th><th>CLOCK IN</th><th>LUNCH OUT</th><th>LUNCH IN</th><th>CLOCK OUT</th><th>TOTAL ATTENDANCE</th><th>LUNCH DURATION</th><th>NET WORKING HOURS</th><th>STATUS</th></tr></thead><tbody>{rows.length === 0 ? <tr><td className="empty" colSpan={isAdmin ? 10 : 9}>No attendance records yet.</td></tr> : rows.map((row) => <tr key={row.id}>{isAdmin && <td><span className="person"><span className="avatar tiny">{(row.staff_name || '?')[0].toUpperCase()}</span>{row.staff_name}</span></td>}<td>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(row.clock_in))}</td><td>{time(row.clock_in)}</td><td>{time(row.lunch_start)}</td><td>{time(row.lunch_end)}</td><td>{time(row.clock_out)}</td><td>{durationLabel(Math.max(0, (row.clock_out ? new Date(row.clock_out).getTime() : now.getTime()) - new Date(row.clock_in).getTime()))}</td><td>{row.lunch_start ? durationLabel(lunchMilliseconds(row, row.clock_out ? new Date(row.clock_out) : now)) : 'Not recorded'}</td><td className="hours-cell">{durationLabel(workedMilliseconds(row, now))}</td><td><span className={`row-status ${row.clock_out ? 'complete' : 'working'}`}><span />{row.clock_out ? 'Complete' : row.lunch_start && !row.lunch_end ? 'On lunch' : 'Working'}</span></td></tr>)}</tbody></table></div></section>
+      <section className="table-card"><div className="table-heading"><div><h2>{isAdmin ? 'Recent team activity' : 'Recent shifts'}</h2><p>{isAdmin ? 'Latest clock-ins from your team' : 'Your latest clock-in and clock-out times'}</p></div><span className="record-count">{rows.length} records</span></div><div className="table-scroll"><table><thead><tr>{isAdmin && <th>STAFF MEMBER</th>}<th>DATE</th><th>CLOCK IN</th><th>LUNCH OUT</th><th>LUNCH IN</th><th>CLOCK OUT</th><th>TOTAL ATTENDANCE</th><th>LUNCH DURATION</th><th>NET WORKING HOURS</th><th>STATUS</th>{isAdmin && <th>ACTION</th>}</tr></thead><tbody>{rows.length === 0 ? <tr><td className="empty" colSpan={isAdmin ? 11 : 9}>No attendance records yet.</td></tr> : rows.map((row) => <tr key={row.id}>{isAdmin && <td><span className="person"><span className="avatar tiny">{(row.staff_name || '?')[0].toUpperCase()}</span>{row.staff_name}</span></td>}<td>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(row.clock_in))}</td><td>{time(row.clock_in)}</td><td>{time(row.lunch_start)}</td><td>{time(row.lunch_end)}</td><td>{time(row.clock_out)}</td><td>{durationLabel(Math.max(0, (row.clock_out ? new Date(row.clock_out).getTime() : now.getTime()) - new Date(row.clock_in).getTime()))}</td><td>{row.lunch_start ? durationLabel(lunchMilliseconds(row, row.clock_out ? new Date(row.clock_out) : now)) : 'Not recorded'}</td><td className="hours-cell">{durationLabel(workedMilliseconds(row, now))}</td><td><span className={`row-status ${row.clock_out ? 'complete' : 'working'}`}><span />{row.clock_out ? 'Complete' : row.lunch_start && !row.lunch_end ? 'On lunch' : 'Working'}</span></td>{isAdmin && <td><button type="button" className="secondary correction-open" onClick={() => openClockOutCorrection(row)}>Correct time</button></td>}</tr>)}</tbody></table></div></section>
+      {isAdmin && <section className="table-card correction-history-card"><div className="table-heading"><div><h2>Clock-out correction history</h2><p>Original values are retained; every correction is traceable.</p></div><span className="record-count">{correctionRows.length} corrections</span></div><div className="table-scroll"><table><thead><tr><th>STAFF MEMBER</th><th>ORIGINAL CLOCK OUT</th><th>CORRECTED CLOCK OUT</th><th>REASON</th><th>CORRECTED BY</th><th>CORRECTED AT</th></tr></thead><tbody>{correctionRows.length === 0 ? <tr><td className="empty" colSpan={6}>No clock-out corrections have been made.</td></tr> : correctionRows.map((item) => { const staff = rows.find((row) => row.id === item.attendance_id)?.staff_name || item.attendance_id.slice(0, 8); return <tr key={item.id}><td>{staff}</td><td>{time(item.original_clock_out)}</td><td>{time(item.corrected_clock_out)}</td><td className="correction-reason">{item.correction_reason}</td><td>{item.corrected_by === session.user.id ? `You (${session.user.email || 'Admin'})` : `Admin · ${item.corrected_by.slice(0, 8)}`}</td><td>{time(item.corrected_at)}</td></tr>; })}</tbody></table></div></section>}
+      {isAdmin && correctionTarget && <div className="correction-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setCorrectionTarget(null); }}><section className="correction-dialog" role="dialog" aria-modal="true" aria-labelledby="correction-title"><div className="correction-dialog-heading"><div><p className="eyebrow">ADMIN ATTENDANCE CONTROL</p><h2 id="correction-title">Correct clock-out time</h2><p className="subhead">{correctionTarget.staff_name} · Clock-in {time(correctionTarget.clock_in)}</p></div><button type="button" className="icon-button" aria-label="Close correction form" onClick={() => setCorrectionTarget(null)} disabled={busy}><X size={19} /></button></div><form onSubmit={submitClockOutCorrection}><label>Actual clock-out time<input type="datetime-local" required value={correctedClockOut} onChange={(event) => setCorrectedClockOut(event.target.value)} /></label><label>Correction reason<textarea required rows={3} maxLength={1000} value={correctionReason} onChange={(event) => setCorrectionReason(event.target.value)} placeholder="Explain why the clock-out time needs correction." /></label><p className="correction-original">Current stored clock-out: <strong>{time(correctionTarget.clock_out)}</strong><br />The original value will remain in the correction audit history.</p><div className="correction-dialog-actions"><button type="button" className="secondary" disabled={busy} onClick={() => setCorrectionTarget(null)}>Cancel</button><button type="submit" className="primary" disabled={busy || !correctedClockOut || !correctionReason.trim()}>{busy ? 'Saving…' : 'Save audited correction'}</button></div></form></section></div>}
       <p className="privacy-note">Times are saved in your team attendance log.</p>
     </section>
   </main>;
