@@ -1,7 +1,8 @@
--- Prepared for review on fix/admission-schema-alignment.
--- NOT APPLIED to the connected Supabase project.
+-- Source migration retained for repository history; this timestamped file was not applied to production.
+-- The equivalent RPC replacement was applied under migration history name
+-- admission_schema_alignment_replace_existing_rpc (version 20261116174031).
 -- Aligns admission creation with the verified 10-column public.admissions schema.
--- Cancellation is intentionally excluded until an audited cancellation/waiver workflow is designed.
+-- Cancellation is intentionally excluded until an audited cancellation workflow is designed.
 
 begin;
 

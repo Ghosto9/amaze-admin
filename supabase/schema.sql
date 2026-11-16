@@ -5,26 +5,27 @@ create table if not exists public.attendance (
   staff_name text not null,
   clock_in timestamptz not null default now(),
   clock_out timestamptz,
-  lunch_start timestamptz,
-  lunch_end timestamptz,
   created_at timestamptz not null default now()
 );
-
-alter table public.attendance add column if not exists lunch_start timestamptz;
-alter table public.attendance add column if not exists lunch_end timestamptz;
 
 create index if not exists attendance_user_clock_in_idx on public.attendance (user_id, clock_in desc);
 alter table public.attendance enable row level security;
 grant select, insert, update on public.attendance to authenticated;
 
+drop policy if exists "Staff can view own attendance; admins can view all" on public.attendance;
 create policy "Staff can view own attendance; admins can view all"
   on public.attendance for select to authenticated
   using (user_id = (select auth.uid()) or (auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
 
+drop policy if exists "Staff can clock in for themselves" on public.attendance;
 create policy "Staff can clock in for themselves"
   on public.attendance for insert to authenticated
-  with check (user_id = (select auth.uid()));
+  with check (
+    user_id = (select auth.uid())
+    and coalesce((select auth.jwt() -> 'app_metadata' ->> 'role'), '') in ('admin', 'accounts', 'front_desk', 'trainer', 'staff')
+  );
 
+drop policy if exists "Staff can clock out their own entry; admins can edit all" on public.attendance;
 create policy "Staff can clock out their own entry; admins can edit all"
   on public.attendance for update to authenticated
   using (user_id = (select auth.uid()) or (auth.jwt() -> 'app_metadata' ->> 'role') = 'admin')
@@ -42,7 +43,7 @@ create table if not exists public.leave_requests (
   leave_type text not null check (leave_type in ('annual', 'sick', 'emergency', 'other')),
   start_date date not null,
   end_date date not null,
-  reason text,
+  reason text not null check (nullif(trim(reason), '') is not null),
   status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
   reviewed_by uuid references auth.users(id) on delete set null,
   reviewed_at timestamptz,
@@ -68,11 +69,15 @@ create policy "Users can request their own leave"
     and status = 'pending'
     and reviewed_by is null
     and reviewed_at is null
+    and coalesce((select auth.jwt() -> 'app_metadata' ->> 'role'), '') in ('admin', 'accounts', 'front_desk', 'trainer', 'staff')
   );
 
 drop policy if exists "Admins can review leave requests" on public.leave_requests;
 create policy "Admins can review leave requests"
   on public.leave_requests for update to authenticated
   using ((select auth.jwt() -> 'app_metadata' ->> 'role') = 'admin')
-  with check ((select auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
+  with check (
+    (select auth.jwt() -> 'app_metadata' ->> 'role') = 'admin'
+    and user_id <> (select auth.uid())
+  );
 

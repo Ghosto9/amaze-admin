@@ -272,6 +272,8 @@ function App() {
 
   async function submitLeave(event) {
     event.preventDefault();
+    const reason = leaveReason.trim();
+    if (!reason) { setError('Please enter a reason for your leave request.'); return; }
     setError(''); setNotice(''); setBusy(true);
     const staffName = session.user.user_metadata?.full_name?.trim() || session.user.app_metadata?.full_name?.trim() || (session.user.email?.toLowerCase() === 'amazejobsinfo@gmail.com' ? 'Dr. Bharathi' : session.user.email);
     const { error: actionError } = await supabase.from('leave_requests').insert({
@@ -280,7 +282,7 @@ function App() {
       leave_type: leaveType,
       start_date: leaveStart,
       end_date: leaveEnd,
-      reason: leaveReason.trim() || null,
+      reason,
     });
     setBusy(false);
     if (actionError) setError(actionError.message);
@@ -575,7 +577,7 @@ function App() {
           <label>Leave type<select value={leaveType} onChange={(event) => setLeaveType(event.target.value)}><option value="annual">Annual leave</option><option value="sick">Sick leave</option><option value="emergency">Emergency leave</option><option value="other">Other</option></select></label>
           <label>From<input type="date" required value={leaveStart} onChange={(event) => setLeaveStart(event.target.value)} /></label>
           <label>To<input type="date" required min={leaveStart || undefined} value={leaveEnd} onChange={(event) => setLeaveEnd(event.target.value)} /></label>
-          <label className="reason-field">Reason (optional)<input value={leaveReason} onChange={(event) => setLeaveReason(event.target.value)} maxLength={500} placeholder="Add a short note" /></label>
+          <label className="reason-field">Reason<input required value={leaveReason} onChange={(event) => setLeaveReason(event.target.value)} maxLength={500} placeholder="Enter the reason for your request" /></label>
           <button className="primary leave-submit" disabled={busy || !leaveStart || !leaveEnd}><CalendarDays size={16} /> Submit request</button>
         </form>
         <div className="table-scroll"><table><thead><tr>{isAdmin && <><th>STAFF MEMBER</th><th>ROLE</th></>}<th>TYPE</th><th>DATES</th><th>REASON</th><th>STATUS</th>{isAdmin && <th>REVIEW</th>}</tr></thead><tbody>
