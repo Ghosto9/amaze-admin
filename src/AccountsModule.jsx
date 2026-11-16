@@ -88,12 +88,45 @@ export default function AccountsModule({ supabase, session, onBack, onBackLabel 
     setBusy(true); setError(''); setNotice('');
     const payload = { ...expenseForm, amount: Number(expenseForm.amount), approval_status: 'pending', status: 'submitted', created_by: session.user.id };
     delete payload.rejection_reason;
-    const { error: saveError } = await supabase.from('expenses').insert(payload);
-    setBusy(false);
-    if (saveError) { setError(saveError.message); return; }
-    setNotice('Expense submitted for Admin approval. It will not enter financial reports until approved and posted.');
+    // Return the persisted row so the UI never reports success based only on an HTTP status.
+    const { data: insertedExpense, error: saveError } = await supabase
+      .from('expenses')
+      .insert(payload)
+      .select('id, expense_date, party, purpose, category, amount, mode, approval_status, status, created_by, created_at')
+      .single();
+    if (saveError) {
+      setBusy(false);
+      setError(`Expense submission failed: ${saveError.message}`);
+      return;
+    }
+    if (!insertedExpense?.id ||
+        insertedExpense.created_by !== session.user.id ||
+        insertedExpense.approval_status !== 'pending' ||
+        insertedExpense.status !== 'submitted') {
+      setBusy(false);
+      setError('The server accepted the submission but did not return a verifiable pending expense. Do not submit it again until the register is refreshed.');
+      return;
+    }
+
+    // Verify visibility through the same authenticated client used by the Admin approval workflow.
+    const { data: visibleExpense, error: verifyError } = await supabase
+      .from('expenses')
+      .select('id, created_by, approval_status, status')
+      .eq('id', insertedExpense.id)
+      .maybeSingle();
+    if (verifyError || !visibleExpense) {
+      setBusy(false);
+      setError(verifyError
+        ? `Expense ${insertedExpense.id} was created, but register verification failed: ${verifyError.message}`
+        : `Expense ${insertedExpense.id} was created, but is not visible in the expense register. Contact Admin; do not resubmit.`);
+      await refresh();
+      return;
+    }
+
     setExpenseForm({ ...expenseForm, party: '', purpose: '', amount: '', invoice_ref: '', bank_upi_ref: '', remarks: '' });
     await refresh();
+    setBusy(false);
+    setNotice(`Expense ${insertedExpense.id} was saved and verified as pending Admin approval. It will not enter financial reports until approved and posted.`);
   }
 
 
