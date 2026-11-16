@@ -102,6 +102,8 @@ function App() {
   const [staffUsers, setStaffUsers] = useState([]);
   const [studentRows, setStudentRows] = useState([]);
   const [studentAttendanceRows, setStudentAttendanceRows] = useState([]);
+  const [studentAuthUsers, setStudentAuthUsers] = useState([]);
+  const [studentLinkForm, setStudentLinkForm] = useState({ user_id: '', student_code: '', phone: '' });
   const [studentForm, setStudentForm] = useState({ student_code: '', full_name: '', phone: '', email: '' });
   const [studentAttendanceForm, setStudentAttendanceForm] = useState({ student_id: '', attendance_date: new Date().toISOString().slice(0, 10), attendance_status: 'present', remarks: '' });
 
@@ -146,10 +148,20 @@ function App() {
   async function loadStudents() {
     if (!supabase || !session || !isAdmin) return;
     const { data, error: loadError } = await supabase.from('students')
-      .select('id,student_code,full_name,phone,email,created_at')
+      .select('id,auth_user_id,student_code,full_name,phone,email,created_at')
       .order('full_name').limit(1000);
     if (loadError) setError(loadError.message);
     else setStudentRows(data ?? []);
+  }
+
+  async function loadStudentAuthUsers() {
+    if (!supabase || !session || !isAdmin) return;
+    const { data, error: loadError } = await supabase.functions.invoke('admin-link-student', { body: { action: 'list' } });
+    if (loadError || data?.error) {
+      setError(data?.error || loadError?.message || 'Could not load existing Student login accounts.');
+      return;
+    }
+    setStudentAuthUsers(data?.students ?? []);
   }
 
   async function loadStudentAttendance() {
@@ -167,6 +179,7 @@ function App() {
 
   useEffect(() => {
     if (isAdmin && (activeView === 'student-management' || activeView === 'student-attendance')) loadStudents();
+    if (isAdmin && activeView === 'student-management') loadStudentAuthUsers();
     if (isAdmin && activeView === 'student-attendance') loadStudentAttendance();
   }, [session, isAdmin, activeView]);
 
@@ -340,6 +353,23 @@ function App() {
     await loadStudents();
   }
 
+  async function linkExistingStudent(event) {
+    event.preventDefault();
+    if (!isAdmin || !studentLinkForm.user_id) return;
+    setError(''); setNotice(''); setBusy(true);
+    const { data, error: linkError } = await supabase.functions.invoke('admin-link-student', {
+      body: { action: 'link', user_id: studentLinkForm.user_id, student_code: studentLinkForm.student_code.trim(), phone: studentLinkForm.phone.trim() },
+    });
+    setBusy(false);
+    if (linkError || data?.error) {
+      setError(data?.error || linkError?.message || 'Could not link the existing Student account.');
+      return;
+    }
+    setNotice(data?.message || 'Existing Student login linked to the Student Management profile.');
+    setStudentLinkForm({ user_id: '', student_code: '', phone: '' });
+    await Promise.all([loadStudents(), loadStudentAuthUsers()]);
+  }
+
   async function saveStudentAttendance(event) {
     event.preventDefault();
     if (!isAdmin || !studentAttendanceForm.student_id) return;
@@ -448,6 +478,15 @@ function App() {
         <div className="page-heading"><div><p className="eyebrow">ADMIN CONTROL CENTRE</p><h1>Student Management</h1><p className="subhead">Register students and review their saved profiles.</p></div><button className="secondary" onClick={() => navigateTo('admin')}>Back to Admin Dashboard</button></div>
         {error && <p className="message error">{error}</p>}{notice && <p className="message success">{notice}</p>}
         <section className="table-card dashboard-role-panel">
+          <div className="table-heading"><div><h2>Link existing Student login</h2><p>Connect an existing Supabase Student account. This does not create or reset a login.</p></div><span className="record-count">{studentAuthUsers.length} unlinked accounts</span></div>
+          {studentAuthUsers.length === 0 ? <p className="privacy-note">No unlinked Student login accounts found. Refresh to check again.</p> : <form className="staff-create-form" onSubmit={linkExistingStudent}>
+            <label>Existing Student account<select required value={studentLinkForm.user_id} onChange={e=>setStudentLinkForm({...studentLinkForm,user_id:e.target.value})}><option value="">Choose existing login</option>{studentAuthUsers.map(user=><option key={user.user_id} value={user.user_id}>{user.full_name} — {user.email}{user.profile_exists ? ' (profile exists)' : ' (profile missing)'}</option>)}</select></label>
+            <label>Student code<input required maxLength={60} value={studentLinkForm.student_code} onChange={e=>setStudentLinkForm({...studentLinkForm,student_code:e.target.value})} placeholder="Enter assigned student code" /></label>
+            <label>Phone<input required maxLength={30} value={studentLinkForm.phone} onChange={e=>setStudentLinkForm({...studentLinkForm,phone:e.target.value})} placeholder="Enter verified phone number" /></label>
+            <button className="primary" disabled={busy || !studentLinkForm.user_id}>{busy ? 'Linking…' : 'Link existing Student account'}</button>
+          </form>}
+        </section>
+        <section className="table-card dashboard-role-panel">
           <div className="table-heading"><div><h2>Register student</h2><p>Student profiles are saved in the existing Supabase students table.</p></div><span className="record-count">{studentRows.length} students</span></div>
           <form className="staff-create-form" onSubmit={createStudent}>
             <label>Student code<input required maxLength={60} value={studentForm.student_code} onChange={e=>setStudentForm({...studentForm,student_code:e.target.value})} placeholder="e.g. AMAZE001" /></label>
@@ -458,8 +497,8 @@ function App() {
           </form>
         </section>
         <section className="table-card dashboard-role-panel"><div className="table-heading"><div><h2>Student directory</h2><p>Records read directly from Supabase.</p></div><button className="secondary" onClick={loadStudents}>Refresh</button></div>
-          <div className="table-scroll"><table><thead><tr><th>STUDENT CODE</th><th>FULL NAME</th><th>PHONE</th><th>EMAIL</th></tr></thead><tbody>
-            {studentRows.length===0 ? <tr><td className="empty" colSpan={4}>No student records in Supabase yet.</td></tr> : studentRows.map(student=><tr key={student.id}><td>{student.student_code}</td><td>{student.full_name}</td><td>{student.phone}</td><td>{student.email||'—'}</td></tr>)}
+          <div className="table-scroll"><table><thead><tr><th>STUDENT CODE</th><th>FULL NAME</th><th>PHONE</th><th>EMAIL</th><th>LOGIN LINK</th></tr></thead><tbody>
+            {studentRows.length===0 ? <tr><td className="empty" colSpan={5}>No student records in Supabase yet.</td></tr> : studentRows.map(student=><tr key={student.id}><td>{student.student_code}</td><td>{student.full_name}</td><td>{student.phone}</td><td>{student.email||'—'}</td><td>{student.auth_user_id ? 'Linked' : 'Not linked'}</td></tr>)}
           </tbody></table></div>
         </section>
       </> : isAdmin && activeView === 'student-attendance' ? <>
