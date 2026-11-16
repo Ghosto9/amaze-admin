@@ -1,13 +1,21 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createClient } from '@supabase/supabase-js';
 import * as XLSX from 'xlsx';
-import { ArrowDownToLine, CalendarDays, Check, Clock3, LogOut, UsersRound, X } from 'lucide-react';
+import { ArrowDownToLine, CalendarDays, CalendarCheck, Check, Clock3, GraduationCap, LayoutDashboard, LogOut, UsersRound, Wallet, UserPlus, X } from 'lucide-react';
 import './style.css';
+import AdmissionModule from './AdmissionModule.jsx';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 const supabase = url && key ? createClient(url, key) : null;
+
+function AmazeBrand({ compact = false }) {
+  return <span className={`amaze-brand ${compact ? 'compact' : ''}`} aria-label="Amaze Coding Solutions">
+    <img className="amaze-brand-symbol" src="/amaze-logo-4x.png" alt="Amaze logo" />
+    <span className="amaze-brand-copy"><strong>Amaze</strong><span>coding solutions</span></span>
+  </span>;
+}
 
 function time(value) {
   if (!value) return '—';
@@ -33,19 +41,11 @@ function timeOnly(value) {
   }).format(value);
 }
 
-function lunchMilliseconds(row, currentTime = new Date()) {
-  if (!row?.lunch_start) return 0;
-  const start = new Date(row.lunch_start).getTime();
-  const end = row.lunch_end ? new Date(row.lunch_end).getTime() : (row.clock_out ? new Date(row.clock_out).getTime() : currentTime.getTime());
-  return Math.max(0, end - start);
-}
-
 function workedMilliseconds(row, currentTime = new Date()) {
   if (!row) return 0;
   const start = new Date(row.clock_in).getTime();
   const end = row.clock_out ? new Date(row.clock_out).getTime() : currentTime.getTime();
-  const lunch = row.lunch_start ? Math.max(0, Math.min(end, new Date(row.lunch_end || end).getTime()) - Math.max(start, new Date(row.lunch_start).getTime())) : 0;
-  return Math.max(0, end - start - lunch);
+  return Math.max(0, end - start);
 }
 
 function durationLabel(milliseconds) {
@@ -80,6 +80,7 @@ function App() {
   const [session, setSession] = useState(null);
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [rows, setRows] = useState([]);
   const [leaveRows, setLeaveRows] = useState([]);
   const [leaveType, setLeaveType] = useState('annual');
@@ -90,7 +91,40 @@ function App() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [now, setNow] = useState(new Date());
-  const isAdmin = session?.user?.app_metadata?.role === 'admin';
+  const role = session?.user?.app_metadata?.role;
+  const isAdmin = role === 'admin';
+  const isStaff = role === 'staff';
+  const isAccounts = role === 'accounts';
+  const isStudent = role === 'student';
+  // Admin landing page is the Dashboard; Admission and Attendance are separate workspaces.
+  const [activeView, setActiveView] = useState('dashboard');
+  const attendanceTopScrollRef = useRef(null);
+  const attendanceTableScrollRef = useRef(null);
+  const [attendanceScrollWidth, setAttendanceScrollWidth] = useState(0);
+  const [staffForm, setStaffForm] = useState({ full_name: '', email: '', temporary_password: '' });
+
+  useEffect(() => {
+    const top = attendanceTopScrollRef.current;
+    const table = attendanceTableScrollRef.current;
+    if (!top || !table) return undefined;
+
+    const measure = () => setAttendanceScrollWidth(table.scrollWidth);
+    measure();
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    observer?.observe(table);
+    window.addEventListener('resize', measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [rows, isAdmin, isStaff]);
+
+  function syncAttendanceScroll() {
+    const top = attendanceTopScrollRef.current;
+    const table = attendanceTableScrollRef.current;
+    if (!top || !table) return;
+    table.style.setProperty('--attendance-scroll-offset', `-${top.scrollLeft}px`);
+  }
 
   useEffect(() => {
     if (!supabase) return;
@@ -119,7 +153,7 @@ function App() {
     else setLeaveRows(data ?? []);
   }
 
-  useEffect(() => { loadRows(); loadLeaveRows(); }, [session, isAdmin]);
+  useEffect(() => { if (isAdmin || isStaff) { loadRows(); loadLeaveRows(); } }, [session, isAdmin, isStaff]);
 
   async function signOut() {
     setError('');
@@ -149,6 +183,21 @@ function App() {
     if (signInError) setError(signInError.message);
   }
 
+  async function resetPassword() {
+    setError(''); setNotice('');
+    const email = name.trim().toLowerCase();
+    if (!email) {
+      setError('Enter your email address first, then select Forgot password.');
+      return;
+    }
+    setBusy(true);
+    const redirectTo = window.location.origin;
+    const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+    setBusy(false);
+    if (resetError) setError(resetError.message);
+    else setNotice('If this email belongs to an account, a password reset link has been sent.');
+  }
+
   async function clockIn() {
     setError(''); setBusy(true);
     const staffName = session.user.user_metadata?.full_name?.trim() || session.user.app_metadata?.full_name?.trim() || (session.user.email?.toLowerCase() === 'amazejobsinfo@gmail.com' ? 'Dr. Bharathi' : session.user.email);
@@ -161,32 +210,11 @@ function App() {
   async function clockOut() {
     const active = rows.find((row) => row.user_id === session.user.id && !row.clock_out);
     if (!active) return;
-    if (active.lunch_start && !active.lunch_end) { setNotice('End your lunch break before clocking out.'); return; }
     setError(''); setBusy(true);
     const { error: actionError } = await supabase.from('attendance').update({ clock_out: new Date().toISOString() }).eq('id', active.id);
     setBusy(false);
     if (actionError) setError(actionError.message);
     else { setNotice('You are clocked out.'); await loadRows(); }
-  }
-
-  async function startLunch() {
-    const active = rows.find((row) => row.user_id === session.user.id && !row.clock_out);
-    if (!active || active.lunch_start) return;
-    setError(''); setNotice(''); setBusy(true);
-    const { error: actionError } = await supabase.from('attendance').update({ lunch_start: new Date().toISOString() }).eq('id', active.id).is('lunch_start', null);
-    setBusy(false);
-    if (actionError) setError(actionError.message);
-    else { setNotice('Lunch break started.'); await loadRows(); }
-  }
-
-  async function endLunch() {
-    const active = rows.find((row) => row.user_id === session.user.id && !row.clock_out);
-    if (!active?.lunch_start || active.lunch_end) return;
-    setError(''); setNotice(''); setBusy(true);
-    const { error: actionError } = await supabase.from('attendance').update({ lunch_end: new Date().toISOString() }).eq('id', active.id).is('lunch_end', null);
-    setBusy(false);
-    if (actionError) setError(actionError.message);
-    else { setNotice('Lunch break ended.'); await loadRows(); }
   }
 
   async function submitLeave(event) {
@@ -220,26 +248,61 @@ function App() {
     else { setNotice(`Leave request ${status}.`); await loadLeaveRows(); }
   }
 
+  function navigateTo(view) {
+    setError('');
+    setNotice('');
+    setActiveView(view);
+  }
+
+  async function createStaff(event) {
+    event.preventDefault();
+    setError('');
+    setNotice('');
+    setBusy(true);
+    const { data, error: createError } = await supabase.functions.invoke('admin-create-staff', {
+      body: {
+        full_name: staffForm.full_name.trim(),
+        email: staffForm.email.trim().toLowerCase(),
+        temporary_password: staffForm.temporary_password,
+      },
+    });
+    setBusy(false);
+    if (createError) {
+      let message = 'Could not create staff account. Please try again.';
+      try {
+        const response = createError.context;
+        const payload = response && typeof response.clone === 'function' ? await response.clone().json() : null;
+        if (createError.status === 409 || /already|registered|exists/i.test(payload?.error || '')) {
+          message = 'This email is already registered. Use another email or check the existing account.';
+        } else if (payload?.error) {
+          message = payload.error;
+        } else if (createError.message && !/non-2xx status code/i.test(createError.message)) {
+          message = createError.message;
+        }
+      } catch {
+        if (createError.status === 409) message = 'This email is already registered. Use another email or check the existing account.';
+      }
+      setError(message);
+      return;
+    }
+    if (data?.error) {
+      setError(data.error);
+      return;
+    }
+    setNotice(`Staff account created for ${data.email}. Share the temporary password securely.`);
+    setStaffForm({ full_name: '', email: '', temporary_password: '' });
+  }
+
   const ownActive = rows.some((row) => row.user_id === session?.user?.id && !row.clock_out);
-  const ownActiveRow = rows.find((row) => row.user_id === session?.user?.id && !row.clock_out);
   const todaysCount = useMemo(() => rows.filter((row) => new Date(row.clock_in).toDateString() === now.toDateString()).length, [rows, now]);
 
   function exportCsv() {
     const csv = [
-      ['Staff name', 'Clock in', 'Lunch out', 'Lunch in', 'Clock out', 'Total attendance hours', 'Lunch duration hours', 'Net working hours'],
+      ['Staff name', 'Clock in', 'Clock out', 'Total attendance hours'],
       ...rows.map((row) => {
         const end = row.clock_out ? new Date(row.clock_out) : now;
         const totalMs = Math.max(0, end.getTime() - new Date(row.clock_in).getTime());
-        return [
-          row.staff_name,
-          time(row.clock_in),
-          time(row.lunch_start),
-          time(row.lunch_end),
-          time(row.clock_out),
-          durationLabel(totalMs),
-          durationLabel(lunchMilliseconds(row, end)),
-          durationLabel(workedMilliseconds(row, end)),
-        ];
+        return [row.staff_name, time(row.clock_in), time(row.clock_out), durationLabel(totalMs)];
       }),
     ].map((line) => line.map(escapeCsv).join(',')).join('\r\n');
     const link = document.createElement('a');
@@ -250,62 +313,99 @@ function App() {
   }
 
   function exportXlsx() {
-    const headers = ['Staff name', 'Clock in', 'Lunch out', 'Lunch in', 'Clock out', 'Total attendance hours', 'Lunch duration hours', 'Net working hours'];
+    const headers = ['Staff name', 'Clock in', 'Clock out', 'Total attendance hours'];
     const data = [
       headers,
       ...rows.map((row) => {
         const end = row.clock_out ? new Date(row.clock_out) : now;
         const totalMs = Math.max(0, end.getTime() - new Date(row.clock_in).getTime());
-        return [
-          row.staff_name || '',
-          excelDateTime(row.clock_in),
-          excelDateTime(row.lunch_start),
-          excelDateTime(row.lunch_end),
-          excelDateTime(row.clock_out),
-          totalMs / 86400000,
-          lunchMilliseconds(row, end) / 86400000,
-          workedMilliseconds(row, end) / 86400000,
-        ];
+        return [row.staff_name || '', excelDateTime(row.clock_in), excelDateTime(row.clock_out), totalMs / 86400000];
       }),
     ];
     const worksheet = XLSX.utils.aoa_to_sheet(data);
     for (let r = 1; r < data.length; r += 1) {
-      for (const c of [1, 2, 3, 4]) {
+      for (const c of [1, 2]) {
         const cell = worksheet[XLSX.utils.encode_cell({ r, c })];
         if (cell && typeof cell.v === 'number') cell.z = 'dd mmm yyyy, hh:mm:ss';
       }
-      for (const c of [5, 6, 7]) {
-        const cell = worksheet[XLSX.utils.encode_cell({ r, c })];
-        if (cell && typeof cell.v === 'number') cell.z = '[h]:mm:ss';
-      }
+      const hoursCell = worksheet[XLSX.utils.encode_cell({ r, c: 3 })];
+      if (hoursCell && typeof hoursCell.v === 'number') hoursCell.z = '[h]:mm:ss';
     }
-    worksheet['!cols'] = [
-      { wch: 22 }, { wch: 24 }, { wch: 24 }, { wch: 24 },
-      { wch: 24 }, { wch: 24 }, { wch: 22 }, { wch: 22 },
-    ];
+    worksheet['!cols'] = [{ wch: 22 }, { wch: 24 }, { wch: 24 }, { wch: 24 }];
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, 'Attendance');
     XLSX.writeFile(workbook, `attendance-${new Date().toISOString().slice(0, 10)}.xlsx`);
   }
 
-  if (!supabase) return <main className="setup"><div className="brand-mark"><Clock3 /></div><h1>One place to clock in.</h1><p>Add your Supabase project URL and publishable key to <code>.env</code>, then start the app. Setup steps are in the README.</p></main>;
+  if (!supabase) return <main className="setup"><AmazeBrand /><h1>One place to clock in.</h1><p>Add your Supabase project URL and publishable key to <code>.env</code>, then start the app. Setup steps are in the README.</p></main>;
 
   if (!session) return <main className="login-wrap"><section className="login-card">
-    <div className="brand-mark"><Clock3 /></div><p className="eyebrow">TEAM ATTENDANCE</p><h1>Welcome back</h1><p className="subhead">Sign in to record your shift.</p>
+    <AmazeBrand />
+    <p className="eyebrow">MANAGEMENT APPLICATION</p><h1>Good day</h1><p className="subhead">Sign in to access your workspace.</p>
     <form onSubmit={signIn}>
       <label>Email<input type="email" autoComplete="username" required value={name} onChange={(event) => setName(event.target.value)} placeholder="you@company.com" /></label>
-      <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Your password" /></label>
+      <label>Password
+        <div className="password-field">
+          <input type={showPassword ? 'text' : 'password'} autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Your password" />
+          <button type="button" className="password-visibility" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? 'Hide' : 'Show'}</button>
+        </div>
+      </label>
       {error && <p className="message error">{error}</p>}
-      <button className="primary full" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
-    </form><p className="login-foot">Ask your administrator for an account.</p>
-  </section><p className="copyright">Simple attendance for your team</p></main>;
+      {notice && <p className="message success">{notice}</p>}
+      <div className="login-actions"><button type="button" className="forgot-password" onClick={resetPassword} disabled={busy}>Forgot password?</button></div>
+      <button className="primary full" disabled={busy}>{busy ? 'Please wait…' : 'Sign in'}</button>
+    </form><p className="login-foot">Use the account credentials provided by your administrator.</p>
+  </section><p className="copyright">Amaze Coding Solutions</p></main>;
+
+  if (isAccounts) return <main className="admission-page"><header className="admission-header"><div className="amaze-page-heading"><AmazeBrand compact /><span className="admission-eyebrow">AMAZE ACCOUNTS</span><h1>Accounts workspace is being completed</h1><p>Your sign-in is recognized, but finance permissions have not yet been approved and enabled.</p></div><button className="admission-quiet" onClick={signOut}>Sign out</button></header><section className="admission-panel"><h2>Access is safely restricted</h2><p>No student, admission, receipt, fee balance, allocation or correction records are loaded for this role yet.</p></section></main>;
+  if (!isAdmin && !isStaff && !isStudent) return <main className="admission-page"><AmazeBrand compact /><h1>Access unavailable</h1><p>Your account does not have an enabled application role. Contact the administrator.</p><button className="admission-quiet" onClick={signOut}>Sign out</button></main>;
+  if (isStudent) return <AdmissionModule supabase={supabase} session={session} onSignOut={signOut} />;
 
   return <main className="app-shell">
-    <header className="topbar"><a className="wordmark" href="#"><span className="brand-mark small"><Clock3 /></span> <span>Attendance</span></a><div className="user-menu"><span className="avatar">{(session.user.user_metadata?.full_name || session.user.email || 'S')[0].toUpperCase()}</span><span className="user-email">{session.user.user_metadata?.full_name || session.user.email}</span><button type="button" className="icon-button" onClick={signOut} disabled={busy} aria-label="Sign out" title="Sign out">{busy ? <span aria-hidden="true">…</span> : <LogOut size={18} />}</button></div></header>
+    <header className="topbar"><a className="wordmark" href="#" aria-label="Amaze Coding Solutions home"><AmazeBrand compact /></a><div className="user-menu">{isAdmin && <><button type="button" className={activeView === 'dashboard' ? 'primary' : 'secondary'} onClick={() => navigateTo('dashboard')}>Dashboard</button><button type="button" className={activeView === 'admission' ? 'primary' : 'secondary'} onClick={() => navigateTo('admission')}>Admission</button><button type="button" className={activeView === 'attendance' ? 'primary' : 'secondary'} onClick={() => navigateTo('attendance')}>Attendance</button></>}<span className="avatar">{(session.user.user_metadata?.full_name || session.user.email || 'S')[0].toUpperCase()}</span><span className="user-email">{session.user.user_metadata?.full_name || session.user.email}</span><button type="button" className="icon-button" onClick={signOut} disabled={busy} aria-label="Sign out" title="Sign out">{busy ? <span aria-hidden="true">…</span> : <LogOut size={18} />}</button></div></header>
     <section className="content">
+      {isAdmin && activeView === 'admin' ? <>
+        <div className="page-heading"><div><p className="eyebrow">ADMIN CONTROL CENTRE</p><h1>Admin Dashboard</h1><p className="subhead">Manage staff, attendance and institute operations from one place.</p></div><button className="secondary" onClick={() => navigateTo('dashboard')}>Back to all dashboards</button></div>
+        <div className="admin-dashboard-grid">
+          <button type="button" className="admin-dashboard-card" onClick={() => navigateTo('staff')}><span className="dashboard-card-icon"><UsersRound size={22} /></span><span className="dashboard-card-title">Staff Management</span><span className="dashboard-card-description">Add staff accounts and manage staff access.</span><span className="dashboard-card-link">Open Staff Management →</span></button>
+          <button type="button" className="admin-dashboard-card" onClick={() => navigateTo('attendance')}><span className="dashboard-card-icon"><CalendarCheck size={22} /></span><span className="dashboard-card-title">Staff Attendance</span><span className="dashboard-card-description">Monitor staff clock-ins, clock-outs, working hours and leave.</span><span className="dashboard-card-link">Open Staff Attendance →</span></button>
+          <button type="button" className="admin-dashboard-card" onClick={() => navigateTo('student-management')}><span className="dashboard-card-icon"><GraduationCap size={22} /></span><span className="dashboard-card-title">Student Management</span><span className="dashboard-card-description">Register students and manage student profiles.</span><span className="dashboard-card-link">Open Student Management →</span></button>
+          <button type="button" className="admin-dashboard-card" onClick={() => navigateTo('student-attendance')}><span className="dashboard-card-icon"><CalendarDays size={22} /></span><span className="dashboard-card-title">Student Attendance</span><span className="admin-dashboard-card-description">Mark and review student attendance records.</span><span className="dashboard-card-link">Open Student Attendance →</span></button>
+          <button type="button" className="admin-dashboard-card" onClick={() => navigateTo('admission')}><span className="dashboard-card-icon"><GraduationCap size={22} /></span><span className="dashboard-card-title">Course and Admission Management</span><span className="dashboard-card-description">Manage courses, student admissions and admission history.</span><span className="dashboard-card-link">Open Courses and Admissions →</span></button>
+          <button type="button" className="admin-dashboard-card" onClick={() => navigateTo('admission')}><span className="dashboard-card-icon"><Wallet size={22} /></span><span className="dashboard-card-title">Fees, Payments and Reports</span><span className="dashboard-card-description">Review fee schedules, receipts, allocations and available exports.</span><span className="dashboard-card-link">Open Fees and Payments →</span></button>
+        </div>
+      </> : isAdmin && (activeView === 'student-management' || activeView === 'student-attendance') ? <>
+        <div className="page-heading"><div><p className="eyebrow">ADMIN CONTROL CENTRE</p><h1>{activeView === 'student-management' ? 'Student Management' : 'Student Attendance'}</h1><p className="subhead">This module is included in the Admin workspace; its dedicated workflow is not implemented yet.</p></div><button className="secondary" onClick={() => navigateTo('admin')}>Back to Admin Dashboard</button></div>
+        <section className="table-card dashboard-role-panel"><h2>{activeView === 'student-management' ? 'Student records' : 'Student attendance register'}</h2><p>{activeView === 'student-management' ? 'Student registration is currently available inside Course and Admission Management. A dedicated student directory and profile-management screen remains to be built.' : 'A dedicated student attendance marking and history screen remains to be built. Existing student_attendance data will be preserved.'}</p></section>
+      </> : isAdmin && activeView === 'admission' ? <AdmissionModule supabase={supabase} session={session} onSignOut={signOut} embedded /> : isAdmin && activeView === 'accounts' ? <>
+        <div className="page-heading"><div><p className="eyebrow">ADMIN VIEW · ACCOUNTS ROLE</p><h1>Accounts Dashboard</h1><p className="subhead">Accounts workspace access is visible to Admin. Operational Accounts permissions remain separate from Admin.</p></div><button className="secondary" onClick={() => navigateTo('dashboard')}>Back to launcher</button></div>
+        <section className="table-card dashboard-role-panel"><h2>Accounts workspace</h2><p>Use this view to plan and review the Accounts role. Finance actions and data access for the Accounts login are not enabled by this Admin dashboard shortcut.</p></section>
+      </> : isAdmin && activeView === 'student' ? <>
+        <div className="page-heading"><div><p className="eyebrow">ADMIN VIEW · STUDENT ROLE</p><h1>Student Dashboard</h1><p className="subhead">Student dashboard entry point for administrative review.</p></div><button className="secondary" onClick={() => navigateTo('dashboard')}>Back to launcher</button></div>
+        <section className="table-card dashboard-role-panel"><h2>Student workspace</h2><p>Student sign-ins continue to see only their own linked admission, fee and attendance information. Admin does not impersonate a student from this screen.</p></section>
+      </> : isAdmin && activeView === 'staff' ? <>
+        <div className="page-heading"><div><p className="eyebrow">ADMIN VIEW · STAFF ROLE</p><h1>Staff Dashboard</h1><p className="subhead">Add staff accounts and review team attendance activity.</p></div><button className="secondary" onClick={() => navigateTo('dashboard')}>Back to launcher</button></div>
+        {error && <p className="message error">{error}</p>}{notice && <p className="message success">{notice}</p>}
+        <section className="table-card dashboard-role-panel">
+          <div className="table-heading"><div><h2><UserPlus size={17} /> Add staff account</h2><p>Create a secure Staff login. The account is assigned the Staff role by the server.</p></div></div>
+          <form className="staff-create-form" onSubmit={createStaff}>
+            <label>Staff full name<input required maxLength={120} value={staffForm.full_name} onChange={e => { setError(''); setNotice(''); setStaffForm({...staffForm, full_name:e.target.value}); }} placeholder="Full name" /></label>
+            <label>Staff email<input required type="email" maxLength={254} value={staffForm.email} onChange={e => { setError(''); setNotice(''); setStaffForm({...staffForm, email:e.target.value}); }} placeholder="staff@example.com" /></label>
+            <label>Temporary password<input required type="password" minLength={12} value={staffForm.temporary_password} onChange={e => { setError(''); setNotice(''); setStaffForm({...staffForm, temporary_password:e.target.value}); }} placeholder="At least 12 characters" /></label>
+            <button className="primary" disabled={busy}><UserPlus size={16} /> {busy ? 'Creating…' : 'Create staff account'}</button>
+          </form>
+        </section>
+      </> : isAdmin && activeView === 'dashboard' ? <>
+        <div className="page-heading"><div><p className="eyebrow">ADMIN OVERVIEW</p><h1>Dashboard</h1><p className="subhead">A central view of your institute operations.</p></div></div>
+        <div className="admin-dashboard-grid">
+          <button type="button" className="admin-dashboard-card" onClick={() => navigateTo('admin')}><span className="dashboard-card-icon"><LayoutDashboard size={22} /></span><span className="dashboard-card-title">Admin Dashboard</span><span className="dashboard-card-description">Staff, attendance, students, admissions and institute administration.</span><span className="dashboard-card-link">Open Admin Dashboard →</span></button>
+          <button type="button" className="admin-dashboard-card" onClick={() => navigateTo('accounts')}><span className="dashboard-card-icon"><Wallet size={22} /></span><span className="dashboard-card-title">Accounts Dashboard</span><span className="dashboard-card-description">Accounts and finance workspace.</span><span className="dashboard-card-link">Open Accounts Dashboard →</span></button>
+        </div>
+
+      </> : <>
       <div className="page-heading"><div><p className="eyebrow">{new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).format(now)}</p><h1>{isAdmin ? 'Team attendance' : 'Your attendance'}</h1><p className="subhead">Keep your workday on record.</p></div>{isAdmin && <div className="export-actions"><button className="secondary export-button" onClick={exportXlsx}><ArrowDownToLine size={17} /> Export Excel (.xlsx)</button></div>}</div>
       {error && <p className="message error">{error}</p>}{notice && <p className="message success">{notice}</p>}
-      <section className="hero-card"><div><span className="status-pill"><span className="status-dot" />{ownActiveRow?.lunch_start && !ownActiveRow.lunch_end ? 'On lunch break' : ownActive ? 'Currently clocked in' : 'Not clocked in'}</span><p className="live-time">{timeOnly(now)}</p><p className="subhead">{ownActive ? `Net work time today: ${durationLabel(workedMilliseconds(ownActiveRow, now))}` : 'Ready to start your shift?'}</p></div><div className="clock-actions">{ownActive ? <>{ownActiveRow?.lunch_start && !ownActiveRow.lunch_end ? <button className="secondary clock-button" disabled={busy} onClick={endLunch}>End lunch</button> : <>{!ownActiveRow?.lunch_start && <button className="secondary clock-button" disabled={busy} onClick={startLunch}>Start lunch</button>}<button className="primary clock-button" disabled={busy} onClick={clockOut}>Clock out <LogOut size={18} /></button></>}</> : <button className="primary clock-button" disabled={busy} onClick={clockIn}>Clock in <Clock3 size={18} /></button>}</div></section>
+      <section className="hero-card"><div><span className="status-pill"><span className="status-dot" />{ownActive ? 'Currently clocked in' : 'Not clocked in'}</span><p className="live-time">{timeOnly(now)}</p><p className="subhead">{ownActive ? `Net work time today: ${durationLabel(workedMilliseconds(ownActiveRow, now))}` : 'Ready to start your shift?'}</p></div><div className="clock-actions">{ownActive ? <button className="primary clock-button" disabled={busy} onClick={clockOut}>Clock out <LogOut size={18} /></button> : <button className="primary clock-button" disabled={busy} onClick={clockIn}>Clock in <Clock3 size={18} /></button>}</div></section>
       <div className="stats"><article className="stat-card"><span className="stat-icon"><UsersRound size={18} /></span><div><p className="stat-value">{todaysCount}</p><p className="stat-label">{isAdmin ? 'Team clock-ins today' : 'Clock-ins today'}</p></div></article><article className="stat-card"><span className="stat-icon"><Clock3 size={18} /></span><div><p className="stat-value">{rows.filter((row) => row.user_id === session.user.id).length}</p><p className="stat-label">Your recorded shifts</p></div></article></div>
       <section className="leave-card">
         <div className="table-heading leave-heading"><div><h2><CalendarDays size={17} /> Leave requests</h2><p>{isAdmin ? 'Review time-off requests from your team' : 'Request planned or emergency time off'}</p></div><span className="record-count">{leaveRows.filter((item) => item.status === 'pending').length} pending</span></div>
@@ -325,8 +425,9 @@ function App() {
           </tr>)}
         </tbody></table></div>
       </section>
-      <section className="table-card"><div className="table-heading"><div><h2>{isAdmin ? 'Recent team activity' : 'Recent shifts'}</h2><p>{isAdmin ? 'Latest clock-ins from your team' : 'Your latest clock-in and clock-out times'}</p></div><span className="record-count">{rows.length} records</span></div><div className="table-scroll"><table><thead><tr>{isAdmin && <th>STAFF MEMBER</th>}<th>DATE</th><th>CLOCK IN</th><th>LUNCH OUT</th><th>LUNCH IN</th><th>CLOCK OUT</th><th>TOTAL ATTENDANCE</th><th>LUNCH DURATION</th><th>NET WORKING HOURS</th><th>STATUS</th></tr></thead><tbody>{rows.length === 0 ? <tr><td className="empty" colSpan={isAdmin ? 10 : 9}>No attendance records yet.</td></tr> : rows.map((row) => <tr key={row.id}>{isAdmin && <td><span className="person"><span className="avatar tiny">{(row.staff_name || '?')[0].toUpperCase()}</span>{row.staff_name}</span></td>}<td>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(row.clock_in))}</td><td>{time(row.clock_in)}</td><td>{time(row.lunch_start)}</td><td>{time(row.lunch_end)}</td><td>{time(row.clock_out)}</td><td>{durationLabel(Math.max(0, (row.clock_out ? new Date(row.clock_out).getTime() : now.getTime()) - new Date(row.clock_in).getTime()))}</td><td>{row.lunch_start ? durationLabel(lunchMilliseconds(row, row.clock_out ? new Date(row.clock_out) : now)) : 'Not recorded'}</td><td className="hours-cell">{durationLabel(workedMilliseconds(row, now))}</td><td><span className={`row-status ${row.clock_out ? 'complete' : 'working'}`}><span />{row.clock_out ? 'Complete' : row.lunch_start && !row.lunch_end ? 'On lunch' : 'Working'}</span></td></tr>)}</tbody></table></div></section>
+      <section className="table-card attendance-table-card"><div className="table-heading"><div><h2>{isAdmin ? 'Recent team activity' : 'Recent shifts'}</h2><p>{isAdmin ? 'Latest clock-ins from your team' : 'Your latest clock-in and clock-out times'}</p></div><span className="record-count">{rows.length} records</span></div><div className="attendance-top-scroll" ref={attendanceTopScrollRef} onScroll={syncAttendanceScroll} role="region" aria-label="Attendance table horizontal scroll"><div style={{ width: attendanceScrollWidth, height: 1 }} /></div><div className="attendance-table-scroll" ref={attendanceTableScrollRef}><table className={`attendance-records ${isAdmin ? 'is-admin' : 'is-staff'}`}><thead><tr>{isAdmin && <th className="staff-col">STAFF MEMBER</th>}<th className="date-col">DATE</th><th>CLOCK IN</th><th>CLOCK OUT</th><th>TOTAL ATTENDANCE</th><th>NET WORKING HOURS</th><th>STATUS</th></tr></thead><tbody>{rows.length === 0 ? <tr><td className="empty" colSpan={isAdmin ? 7 : 6}>No attendance records yet.</td></tr> : rows.map((row) => <tr key={row.id}>{isAdmin && <td className="staff-col"><span className="person"><span className="avatar tiny">{(row.staff_name || '?')[0].toUpperCase()}</span>{row.staff_name}</span></td>}<td className="date-col">{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(row.clock_in))}</td><td>{time(row.clock_in)}</td><td>{time(row.clock_out)}</td><td>{durationLabel(Math.max(0, (row.clock_out ? new Date(row.clock_out).getTime() : now.getTime()) - new Date(row.clock_in).getTime()))}</td><td className="hours-cell">{durationLabel(workedMilliseconds(row, now))}</td><td><span className={`row-status ${row.clock_out ? 'complete' : 'working'}`}><span />{row.clock_out ? 'Complete' : 'Working'}</span></td></tr>)}</tbody></table></div></section>
       <p className="privacy-note">Times are saved in your team attendance log.</p>
+      </>}
     </section>
   </main>;
 }
