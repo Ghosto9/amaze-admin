@@ -102,6 +102,8 @@ function App() {
   const [staffUsers, setStaffUsers] = useState([]);
   const [studentRows, setStudentRows] = useState([]);
   const [studentAttendanceRows, setStudentAttendanceRows] = useState([]);
+  const [attendanceFromDate, setAttendanceFromDate] = useState(() => { const date = new Date(); date.setDate(1); return date.toISOString().slice(0, 10); });
+  const [attendanceToDate, setAttendanceToDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [studentForm, setStudentForm] = useState({ student_code: '', full_name: '', phone: '', email: '' });
   const [studentAttendanceForm, setStudentAttendanceForm] = useState({ student_id: '', attendance_date: new Date().toISOString().slice(0, 10), attendance_status: 'present', remarks: '' });
   const [showPasswordPanel, setShowPasswordPanel] = useState(false);
@@ -157,10 +159,17 @@ function App() {
     else setStudentRows(data ?? []);
   }
 
-  async function loadStudentAttendance() {
+  async function loadStudentAttendance(fromDate = attendanceFromDate, toDate = attendanceToDate) {
     if (!supabase || !session || !isAdmin) return;
+    if (fromDate && toDate && fromDate > toDate) {
+      setError('From date cannot be later than To date.');
+      return;
+    }
+    setError('');
     const { data, error: loadError } = await supabase.from('student_attendance')
       .select('id,student_id,attendance_date,check_in,check_out,attendance_status,remarks,students(full_name,student_code)')
+      .gte('attendance_date', fromDate)
+      .lte('attendance_date', toDate)
       .order('attendance_date', { ascending: false }).limit(1000);
     if (loadError) setError(loadError.message);
     else setStudentAttendanceRows(data ?? []);
@@ -513,9 +522,15 @@ function App() {
             <button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save attendance'}</button>
           </form>}
         </section>
-        <section className="table-card dashboard-role-panel"><div className="table-heading"><div><h2>Attendance register</h2><p>Saved student attendance from Supabase.</p></div><button className="secondary" onClick={loadStudentAttendance}>Refresh</button></div>
+        <section className="table-card dashboard-role-panel"><div className="table-heading"><div><h2>Attendance register &amp; reports</h2><p>Filter saved student attendance records by date range.</p></div><span className="record-count">{studentAttendanceRows.length} records</span></div>
+          <div className="staff-create-form attendance-date-filter">
+            <label>From date<input type="date" value={attendanceFromDate} max={attendanceToDate} onChange={e=>setAttendanceFromDate(e.target.value)} /></label>
+            <label>To date<input type="date" value={attendanceToDate} min={attendanceFromDate} onChange={e=>setAttendanceToDate(e.target.value)} /></label>
+            <button type="button" className="primary" disabled={busy || !attendanceFromDate || !attendanceToDate} onClick={()=>loadStudentAttendance(attendanceFromDate,attendanceToDate)}>Apply date range</button>
+            <button type="button" className="secondary" disabled={busy} onClick={()=>loadStudentAttendance(attendanceFromDate,attendanceToDate)}>Refresh</button>
+          </div>
           <div className="table-scroll"><table><thead><tr><th>DATE</th><th>STUDENT CODE</th><th>STUDENT</th><th>STATUS</th><th>REMARKS</th></tr></thead><tbody>
-            {studentAttendanceRows.length===0 ? <tr><td className="empty" colSpan={5}>No student attendance records yet.</td></tr> : studentAttendanceRows.map(item=><tr key={item.id}><td>{item.attendance_date}</td><td>{item.students?.student_code||'—'}</td><td>{item.students?.full_name||'—'}</td><td>{item.attendance_status}</td><td>{item.remarks||'—'}</td></tr>)}
+            {studentAttendanceRows.length===0 ? <tr><td className="empty" colSpan={5}>No attendance records found in this date range.</td></tr> : studentAttendanceRows.map(item=><tr key={item.id}><td>{item.attendance_date}</td><td>{item.students?.student_code||'—'}</td><td>{item.students?.full_name||'—'}</td><td>{item.attendance_status}</td><td>{item.remarks||'—'}</td></tr>)}
           </tbody></table></div>
         </section>
       </> : isAdmin && activeView === 'admission' ? <AdmissionModule supabase={supabase} session={session} onSignOut={signOut} onBackToAdmin={() => navigateTo('admin')} embedded /> : isAdmin && activeView === 'accounts' ? <>
