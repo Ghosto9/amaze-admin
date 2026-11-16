@@ -98,33 +98,7 @@ function App() {
   const isStudent = role === 'student';
   // Admin landing page is the Dashboard; Admission and Attendance are separate workspaces.
   const [activeView, setActiveView] = useState('dashboard');
-  const attendanceTopScrollRef = useRef(null);
-  const attendanceTableScrollRef = useRef(null);
-  const [attendanceScrollWidth, setAttendanceScrollWidth] = useState(0);
   const [staffForm, setStaffForm] = useState({ full_name: '', email: '', temporary_password: '' });
-
-  useEffect(() => {
-    const top = attendanceTopScrollRef.current;
-    const table = attendanceTableScrollRef.current;
-    if (!top || !table) return undefined;
-
-    const measure = () => setAttendanceScrollWidth(table.scrollWidth);
-    measure();
-    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
-    observer?.observe(table);
-    window.addEventListener('resize', measure);
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener('resize', measure);
-    };
-  }, [rows, isAdmin, isStaff]);
-
-  function syncAttendanceScroll() {
-    const top = attendanceTopScrollRef.current;
-    const table = attendanceTableScrollRef.current;
-    if (!top || !table) return;
-    table.style.setProperty('--attendance-scroll-offset', `-${top.scrollLeft}px`);
-  }
 
   useEffect(() => {
     if (!supabase) return;
@@ -425,7 +399,7 @@ function App() {
           </tr>)}
         </tbody></table></div>
       </section>
-      <section className="table-card attendance-table-card"><div className="table-heading"><div><h2>{isAdmin ? 'Recent team activity' : 'Recent shifts'}</h2><p>{isAdmin ? 'Latest clock-ins from your team' : 'Your latest clock-in and clock-out times'}</p></div><span className="record-count">{rows.length} records</span></div><div className="attendance-top-scroll" ref={attendanceTopScrollRef} onScroll={syncAttendanceScroll} role="region" aria-label="Attendance table horizontal scroll"><div style={{ width: attendanceScrollWidth, height: 1 }} /></div><div className="attendance-table-scroll" ref={attendanceTableScrollRef}><table className={`attendance-records ${isAdmin ? 'is-admin' : 'is-staff'}`}><thead><tr>{isAdmin && <th className="staff-col">STAFF MEMBER</th>}<th className="date-col">DATE</th><th>CLOCK IN</th><th>CLOCK OUT</th><th>TOTAL ATTENDANCE</th><th>NET WORKING HOURS</th><th>STATUS</th></tr></thead><tbody>{rows.length === 0 ? <tr><td className="empty" colSpan={isAdmin ? 7 : 6}>No attendance records yet.</td></tr> : rows.map((row) => <tr key={row.id}>{isAdmin && <td className="staff-col"><span className="person"><span className="avatar tiny">{(row.staff_name || '?')[0].toUpperCase()}</span>{row.staff_name}</span></td>}<td className="date-col">{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(row.clock_in))}</td><td>{time(row.clock_in)}</td><td>{time(row.clock_out)}</td><td>{durationLabel(Math.max(0, (row.clock_out ? new Date(row.clock_out).getTime() : now.getTime()) - new Date(row.clock_in).getTime()))}</td><td className="hours-cell">{durationLabel(workedMilliseconds(row, now))}</td><td><span className={`row-status ${row.clock_out ? 'complete' : 'working'}`}><span />{row.clock_out ? 'Complete' : 'Working'}</span></td></tr>)}</tbody></table></div></section>
+      <section className="table-card attendance-table-card"><div className="table-heading"><div><h2>{isAdmin ? 'Recent team activity' : 'Recent shifts'}</h2><p>{isAdmin ? 'Latest clock-ins from your team' : 'Your latest clock-in and clock-out times'}</p></div><span className="record-count">{rows.length} records</span></div><div className="attendance-table-scroll" role="region" aria-label="Recent attendance activity table" tabIndex={0}><table className={`attendance-records ${isAdmin ? 'is-admin' : 'is-staff'}`}><thead><tr>{isAdmin && <th className="staff-col">STAFF MEMBER</th>}<th className="date-col">DATE</th><th>CLOCK IN</th><th>CLOCK OUT</th><th>TOTAL ATTENDANCE</th><th>NET WORKING HOURS</th><th>STATUS</th></tr></thead><tbody>{rows.length === 0 ? <tr><td className="empty" colSpan={isAdmin ? 7 : 6}>No attendance records yet.</td></tr> : rows.map((row) => <tr key={row.id}>{isAdmin && <td className="staff-col"><span className="person"><span className="avatar tiny">{(row.staff_name || '?')[0].toUpperCase()}</span>{row.staff_name}</span></td>}<td className="date-col">{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(row.clock_in))}</td><td>{time(row.clock_in)}</td><td>{time(row.clock_out)}</td><td>{durationLabel(Math.max(0, (row.clock_out ? new Date(row.clock_out).getTime() : now.getTime()) - new Date(row.clock_in).getTime()))}</td><td className="hours-cell">{durationLabel(workedMilliseconds(row, now))}</td><td><span className={`row-status ${row.clock_out ? 'complete' : 'working'}`}><span />{row.clock_out ? 'Complete' : 'Working'}</span></td></tr>)}</tbody></table></div></section>
       <p className="privacy-note">Times are saved in your team attendance log.</p>
       </>}
     </section>
