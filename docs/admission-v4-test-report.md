@@ -11,7 +11,7 @@ Status: implementation is on `feature/admission-v4-schema-minimization`, based o
 | Migration invariants | PASS (source review only) | One transaction; drops exactly five named columns with no CASCADE; copies historical reversal reasons to `entry_note`; replaces schedule/ledger/create/reversal/correction dependencies; keeps Admin checks and RPC owner/ACL controls; old/new fee_due admission ids are checked. |
 | Production migration | NOT RUN | Explicitly reserved for separate approval. |
 | PostgreSQL parse/install/runtime | BLOCKED | No isolated staging database was established. The production project was queried read-only only. |
-| Production build/lint/type checks | BLOCKED | No local repository checkout is available in this workspace; Git clone could not resolve GitHub from the shell. No build or lint command was run. |
+| Vercel preview build | PASS | GitHub Vercel status is successful; branch preview deployment reports Ready: [Preview](https://amaze-admin-git-feature-admission-v4-schema-minimization-amzcs.vercel.app). |\n| Local lint/type checks | BLOCKED | No local checkout or configured lint/type command was available. |
 | Role-based tests | BLOCKED | Admin, Staff, Student and anon Auth sessions against an isolated test database are unavailable. No business records were used for tests. |
 | Admission/payment/cancellation browser workflows and exports | BLOCKED | No local build or signed-in staging browser session was available. |
 
