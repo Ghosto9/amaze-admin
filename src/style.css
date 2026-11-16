@@ -16,3 +16,24 @@
 
 /* Keep the admin Excel export readable without affecting leave-review actions. */
 .export-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-shrink:0}.export-button{min-height:42px;white-space:nowrap;justify-content:center}@media(max-width:600px){.page-heading{flex-wrap:wrap}.export-actions{width:100%;justify-content:flex-start}.export-button{min-height:40px}}
+
+
+/* Admin-only clock-out correction controls and immutable audit history */
+.correction-open{font-size:11px;padding:7px 10px;white-space:nowrap}
+.correction-history-card{margin-top:22px}
+.correction-reason{white-space:normal;min-width:190px;max-width:300px;line-height:1.45}
+.correction-backdrop{position:fixed;inset:0;z-index:50;background:#101b2a80;display:grid;place-items:center;padding:20px}
+.correction-dialog{width:min(100%,520px);max-height:calc(100vh - 40px);overflow:auto;background:#fff;border-radius:16px;border:1px solid #e8ecef;box-shadow:0 24px 80px #0b1b2a40;padding:24px}
+.correction-dialog-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:22px}
+.correction-dialog-heading h2{font:700 20px Manrope,sans-serif;margin:0 0 7px}
+.correction-dialog-heading .eyebrow{margin-bottom:7px}
+.correction-dialog form{display:grid;gap:16px}
+.correction-dialog label{display:grid;gap:7px;font-size:12px;font-weight:700;color:#45515f}
+.correction-dialog input,.correction-dialog textarea{width:100%;border:1px solid #dfe5e9;border-radius:9px;padding:11px 12px;font:inherit;font-size:13px;color:#243240;background:#fff}
+.correction-dialog input:focus,.correction-dialog textarea:focus{outline:2px solid #16815d30;border-color:#16815d}
+.correction-dialog textarea{resize:vertical;min-height:84px}
+.correction-original{font-size:12px;color:#78838e;line-height:1.65;background:#f7f9fa;border-radius:9px;padding:11px 12px;margin:0}
+.correction-original strong{color:#34414d}
+.correction-dialog-actions{display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap}
+.correction-dialog-actions .primary,.correction-dialog-actions .secondary{min-height:40px}
+@media(max-width:600px){.correction-dialog{padding:19px}.correction-dialog-actions{display:grid;grid-template-columns:1fr 1.5fr}.correction-dialog-actions button{width:100%}}
