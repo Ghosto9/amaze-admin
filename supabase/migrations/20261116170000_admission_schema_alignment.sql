@@ -7,7 +7,7 @@ begin;
 
 drop function if exists public.admission_create_with_schedule(text,uuid,uuid,date,numeric,numeric,jsonb,date,date,text);
 
-create function public.admission_create_with_schedule(
+create or replace function public.admission_create_with_schedule(
   p_admission_number text,
   p_student_id uuid,
   p_course_id uuid,
