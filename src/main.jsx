@@ -104,6 +104,9 @@ function App() {
   const [studentAttendanceRows, setStudentAttendanceRows] = useState([]);
   const [studentForm, setStudentForm] = useState({ student_code: '', full_name: '', phone: '', email: '' });
   const [studentAttendanceForm, setStudentAttendanceForm] = useState({ student_id: '', attendance_date: new Date().toISOString().slice(0, 10), attendance_status: 'present', remarks: '' });
+  const [showPasswordPanel, setShowPasswordPanel] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
 
 
 
@@ -205,6 +208,20 @@ function App() {
     const { error: signInError } = await supabase.auth.signInWithPassword({ email: name.trim(), password });
     setBusy(false);
     if (signInError) setError(signInError.message);
+  }
+
+  async function changeOwnPassword(event) {
+    event.preventDefault();
+    setError(''); setNotice('');
+    if (newPassword.length < 12) { setError('New password must be at least 12 characters.'); return; }
+    if (newPassword !== confirmNewPassword) { setError('The new passwords do not match.'); return; }
+    setBusy(true);
+    const { error: updateError } = await supabase.auth.updateUser({ password: newPassword });
+    setBusy(false);
+    if (updateError) { setError(updateError.message); return; }
+    setNewPassword(''); setConfirmNewPassword('');
+    setShowPasswordPanel(false);
+    setNotice('Password changed successfully.');
   }
 
   async function resetPassword() {
@@ -432,8 +449,9 @@ function App() {
   if (isStudent) return <AdmissionModule supabase={supabase} session={session} onSignOut={signOut} />;
 
   return <main className="app-shell">
-    <header className="topbar"><a className="wordmark" href="#" aria-label="Amaze Coding Solutions home"><AmazeBrand compact /></a><div className="user-menu">{isAdmin && <button type="button" className={activeView === 'dashboard' ? 'primary' : 'secondary'} onClick={() => navigateTo('dashboard')}>Dashboard</button>}<span className="avatar">{(session.user.user_metadata?.full_name || session.user.email || 'S')[0].toUpperCase()}</span><span className="user-email">{session.user.user_metadata?.full_name || session.user.email}</span><button type="button" className="icon-button" onClick={signOut} disabled={busy} aria-label="Sign out" title="Sign out">{busy ? <span aria-hidden="true">…</span> : <LogOut size={18} />}</button></div></header>
+    <header className="topbar"><a className="wordmark" href="#" aria-label="Amaze Coding Solutions home"><AmazeBrand compact /></a><div className="user-menu">{isAdmin && <button type="button" className={activeView === 'dashboard' ? 'primary' : 'secondary'} onClick={() => navigateTo('dashboard')}>Dashboard</button>}<span className="avatar">{(session.user.user_metadata?.full_name || session.user.email || 'S')[0].toUpperCase()}</span><span className="user-email">{session.user.user_metadata?.full_name || session.user.email}</span><button type="button" className="secondary" onClick={() => { setError(''); setNotice(''); setShowPasswordPanel(v => !v); }}>Change password</button><button type="button" className="icon-button" onClick={signOut} disabled={busy} aria-label="Sign out" title="Sign out">{busy ? <span aria-hidden="true">…</span> : <LogOut size={18} />}</button></div></header>
     <section className="content">
+      {showPasswordPanel && <section className="table-card dashboard-role-panel password-change-panel"><div className="table-heading"><div><h2>Change your password</h2><p>Set a new password for your current login. Minimum 12 characters.</p></div><button type="button" className="secondary" onClick={() => setShowPasswordPanel(false)}>Close</button></div><form className="staff-create-form" onSubmit={changeOwnPassword}><label>New password<input type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={newPassword} onChange={e=>setNewPassword(e.target.value)} /></label><label>Confirm new password<input type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={confirmNewPassword} onChange={e=>setConfirmNewPassword(e.target.value)} /></label><button className="primary" disabled={busy}>{busy ? 'Updating…' : 'Update password'}</button></form></section>}
       {isAdmin && activeView === 'admin' ? <>
         <div className="page-heading"><div><p className="eyebrow">ADMIN CONTROL CENTRE</p><h1>Admin Dashboard</h1><p className="subhead">Manage staff, attendance and institute operations from one place.</p></div><button className="secondary" onClick={() => navigateTo('dashboard')}>Back to all dashboards</button></div>
         <div className="admin-dashboard-grid">
