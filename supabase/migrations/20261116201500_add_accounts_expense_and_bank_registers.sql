@@ -15,11 +15,21 @@ create table if not exists public.expenses (
   bank_upi_ref text,
   gst_applicable boolean not null default false,
   document_status text not null default 'pending' check (document_status in ('pending','received','verified','not_applicable')),
-  status text not null default 'draft' check (status in ('draft','posted','void')),
+  status text not null default 'submitted' check (status in ('submitted','posted','void')),
   remarks text,
   created_by uuid not null references auth.users(id),
+  reviewed_by uuid references auth.users(id),
+  reviewed_at timestamptz,
+  rejection_reason text,
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  constraint expenses_no_self_approval check (reviewed_by is null or reviewed_by <> created_by),
+  constraint expenses_review_audit_consistency check (
+    (approval_status = 'pending' and reviewed_by is null and reviewed_at is null and rejection_reason is null)
+    or (approval_status = 'approved' and reviewed_by is not null and reviewed_at is not null and rejection_reason is null)
+    or (approval_status = 'rejected' and reviewed_by is not null and reviewed_at is not null and nullif(btrim(rejection_reason), '') is not null)
+  ),
+  constraint expenses_post_only_after_approval check (status <> 'posted' or approval_status = 'approved')
 );
 
 create index if not exists expenses_date_status_idx
@@ -31,23 +41,44 @@ alter table public.expenses enable row level security;
 grant select, insert, update on public.expenses to authenticated;
 
 drop policy if exists admin_expenses_select on public.expenses;
+drop policy if exists admin_expenses_insert on public.expenses;
+drop policy if exists admin_expenses_update on public.expenses;
+drop policy if exists accounts_expenses_select on public.expenses;
+drop policy if exists accounts_expenses_insert on public.expenses;
+
 create policy admin_expenses_select on public.expenses
   for select to authenticated
   using ((select auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
 
-drop policy if exists admin_expenses_insert on public.expenses;
+create policy accounts_expenses_select on public.expenses
+  for select to authenticated
+  using ((select auth.jwt() -> 'app_metadata' ->> 'role') = 'accounts');
+
 create policy admin_expenses_insert on public.expenses
   for insert to authenticated
   with check (
     (select auth.jwt() -> 'app_metadata' ->> 'role') = 'admin'
     and created_by = (select auth.uid())
+    and approval_status = 'pending'
+    and status = 'submitted'
   );
 
-drop policy if exists admin_expenses_update on public.expenses;
+create policy accounts_expenses_insert on public.expenses
+  for insert to authenticated
+  with check (
+    (select auth.jwt() -> 'app_metadata' ->> 'role') = 'accounts'
+    and created_by = (select auth.uid())
+    and approval_status = 'pending'
+    and status = 'submitted'
+  );
+
 create policy admin_expenses_update on public.expenses
   for update to authenticated
   using ((select auth.jwt() -> 'app_metadata' ->> 'role') = 'admin')
-  with check ((select auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
+  with check (
+    (select auth.jwt() -> 'app_metadata' ->> 'role') = 'admin'
+    and (reviewed_by is null or reviewed_by <> created_by)
+  );
 
 create table if not exists public.bank_statement_entries (
   id uuid primary key default gen_random_uuid(),
