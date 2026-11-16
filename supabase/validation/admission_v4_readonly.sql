@@ -24,9 +24,9 @@ where n.nspname='public' and p.proname in ('admission_create_with_schedule','adm
 order by p.proname;
 
 -- Zero-fee admissions must have zero dues; positive fees need dues and exact totals.
-select a.id,a.admission_number,a.net_fee,count(d.id) due_count,coalesce(sum(d.amount_due),0) schedule_total
+select a.id,a.admission_number,a.course_fee,count(d.id) due_count,coalesce(sum(d.amount_due),0) schedule_total
 from public.admissions a left join public.fee_dues d on d.admission_id=a.id
-group by a.id having (a.net_fee=0 and count(d.id)<>0) or (a.net_fee>0 and count(d.id)=0) or coalesce(sum(d.amount_due),0)<>a.net_fee;
+group by a.id having (a.course_fee=0 and count(d.id)<>0) or (a.course_fee>0 and count(d.id)=0) or coalesce(sum(d.amount_due),0)<>a.course_fee;
 
 -- Receipt and installment over-allocation must return no rows.
 select p.id,p.receipt_number,p.amount_received,
@@ -41,7 +41,7 @@ group by d.id having coalesce(sum(case when l.entry_type='allocation' then l.amo
 -- Reversal keys and cumulative caps must match the immutable original allocation.
 select r.id from public.payment_allocations r left join public.payment_allocations o on o.id=r.reverses_allocation_id
 where r.entry_type='reversal' and (o.id is null or o.entry_type<>'allocation' or r.payment_id<>o.payment_id
- or r.fee_due_id<>o.fee_due_id or r.admission_id<>o.admission_id or nullif(trim(r.reversal_reason),'') is null);
+ or r.fee_due_id<>o.fee_due_id or r.admission_id<>o.admission_id or nullif(trim(r.entry_note),'') is null);
 select o.id,o.amount_allocated,coalesce(sum(r.amount_allocated),0) total_reversed
 from public.payment_allocations o left join public.payment_allocations r on r.entry_type='reversal' and r.reverses_allocation_id=o.id
 where o.entry_type='allocation' group by o.id having coalesce(sum(r.amount_allocated),0)>o.amount_allocated;
