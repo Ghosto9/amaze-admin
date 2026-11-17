@@ -7,6 +7,7 @@ import './style.css';
 import AdmissionModule from './AdmissionModule.jsx';
 import AccountsModule from './AccountsModule.jsx';
 import NotificationCenter from './NotificationCenter.jsx';
+import AppHeader from './AppHeader.jsx';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -312,6 +313,19 @@ function App() {
     setActiveView(view);
   }
 
+  function navigateSharedHeader(destination) {
+    if (typeof destination !== 'string') return;
+    if (destination.startsWith('/')) { handleNotificationNavigate(destination); return; }
+    if (destination === 'accounts-tab:overview' || destination.startsWith('accounts-tab:')) {
+      setAccountsInitialTab(destination.split(':')[1] || 'overview');
+      navigateTo('accounts');
+      return;
+    }
+    if (isAdmin && ['dashboard','admin','accounts','attendance','staff','student-management','student-attendance','admission'].includes(destination)) navigateTo(destination);
+    else if (isStaff && destination === 'dashboard') navigateTo('dashboard');
+    else if (isAccounts && destination.startsWith('accounts')) handleNotificationNavigate('/accounts?tab=collections');
+  }
+
   function handleNotificationNavigate(actionUrl) {
     if (typeof actionUrl !== 'string') return;
     const [path, query = ''] = actionUrl.split('?');
@@ -504,12 +518,12 @@ function App() {
     </form><p className="login-foot">Use the account credentials provided by your administrator.</p>
   </section><p className="copyright">Amaze Coding Solutions</p></main>;
 
-  if (isAccounts) return <AccountsModule supabase={supabase} session={session} onBack={signOut} onBackLabel="Sign out" onNotificationNavigate={handleNotificationNavigate} />;
+  if (isAccounts) return <main className="app-shell"><AppHeader supabase={supabase} session={session} role="accounts" activeView="accounts" onNavigate={navigateSharedHeader} onSignOut={signOut} onChangePassword={() => { setError(''); setNotice(''); setShowPasswordPanel(true); }} onRefresh={() => window.location.reload()} /><AccountsModule supabase={supabase} session={session} onBack={signOut} onBackLabel="Sign out" onNotificationNavigate={handleNotificationNavigate} sharedHeader /></main>;
   if (!isAdmin && !isStaff && !isStudent) return <main className="admission-page"><AmazeBrand compact /><h1>Access unavailable</h1><p>Your account does not have an enabled application role. Contact the administrator.</p><button className="admission-quiet" onClick={signOut}>Sign out</button></main>;
   if (isStudent) return <AdmissionModule supabase={supabase} session={session} onSignOut={signOut} />;
 
   return <main className="app-shell">
-    <header className="topbar"><a className="wordmark" href="#" aria-label="Amaze Coding Solutions home"><AmazeBrand compact /></a><div className="user-menu">{session?.user?.id && <NotificationCenter supabase={supabase} currentUserId={session.user.id} onNavigate={handleNotificationNavigate} />} {isAdmin && <button type="button" className={activeView === 'dashboard' ? 'primary' : 'secondary'} onClick={() => navigateTo('dashboard')}>Dashboard</button>}<span className="avatar">{(session.user.user_metadata?.full_name || session.user.email || 'S')[0].toUpperCase()}</span><span className="user-email">{session.user.user_metadata?.full_name || session.user.email}</span><button type="button" className="secondary" onClick={() => { setError(''); setNotice(''); setShowPasswordPanel(v => !v); }}>Change password</button><button type="button" className="icon-button" onClick={signOut} disabled={busy} aria-label="Sign out" title="Sign out">{busy ? <span aria-hidden="true">…</span> : <LogOut size={18} />}</button></div></header>
+    <AppHeader supabase={supabase} session={session} role={isAdmin ? 'admin' : 'staff'} activeView={activeView} onNavigate={navigateSharedHeader} onSignOut={signOut} onChangePassword={() => { setError(''); setNotice(''); setShowPasswordPanel(true); }} onRefresh={() => window.location.reload()} />
     <section className="content">
       {showPasswordPanel && <section className="table-card dashboard-role-panel password-change-panel"><div className="table-heading"><div><h2>Change your password</h2><p>Set a new password for your current login. Minimum 12 characters.</p></div><button type="button" className="secondary" onClick={() => setShowPasswordPanel(false)}>Close</button></div><form className="staff-create-form" onSubmit={changeOwnPassword}><label>New password<input type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={newPassword} onChange={e=>setNewPassword(e.target.value)} /></label><label>Confirm new password<input type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={confirmNewPassword} onChange={e=>setConfirmNewPassword(e.target.value)} /></label><button className="primary" disabled={busy}>{busy ? 'Updating…' : 'Update password'}</button></form></section>}
       {isAdmin && activeView === 'admin' ? <>
