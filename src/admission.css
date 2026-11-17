@@ -15,3 +15,35 @@
 .admission-embedded-toolbar p:not(.admission-eyebrow){margin:0;color:#718096;font-size:13px}
 .admission-embedded-toolbar .admission-eyebrow{margin:0}
 @media(max-width:620px){.admission-embedded-toolbar{align-items:flex-start;flex-direction:column}.admission-embedded-toolbar .admission-quiet{width:100%}}
+
+
+/* Dark theme: Admission workspace surfaces and readable form controls */
+html[data-theme="dark"] .admission-embedded,
+html[data-theme="dark"] .admission-page{color:var(--amaze-text)}
+html[data-theme="dark"] .admission-embedded-toolbar{border-color:var(--amaze-border)}
+html[data-theme="dark"] .admission-embedded-toolbar h1,
+html[data-theme="dark"] .admission-panel h2,
+html[data-theme="dark"] .admission-panel h3{color:var(--amaze-text)}
+html[data-theme="dark"] .admission-embedded-toolbar p:not(.admission-eyebrow),
+html[data-theme="dark"] .admission-header p,
+html[data-theme="dark"] .admission-note{color:var(--amaze-muted)}
+html[data-theme="dark"] .admission-eyebrow{color:#9bb4cc}
+html[data-theme="dark"] .admission-panel{background:var(--amaze-surface);border-color:var(--amaze-border);box-shadow:none}
+html[data-theme="dark"] .admission-grid form{background:#17222c;border-color:var(--amaze-border)}
+html[data-theme="dark"] .admission-grid input,
+html[data-theme="dark"] .admission-grid select,
+html[data-theme="dark"] .admission-grid textarea,
+html[data-theme="dark"] .admission-inline-form input{background:#111a22;color:var(--amaze-text);border-color:#465564;color-scheme:dark}
+html[data-theme="dark"] .admission-grid input::placeholder,
+html[data-theme="dark"] .admission-grid textarea::placeholder{color:#9aa8b6;opacity:1}
+html[data-theme="dark"] .admission-grid select option{background:#17222c;color:var(--amaze-text)}
+html[data-theme="dark"] .admission-quiet,
+html[data-theme="dark"] .admission-nav-button{background:#202d39;color:var(--amaze-text);border-color:#465564}
+html[data-theme="dark"] .admission-nav-button.active{background:#16835f;color:#fff;border-color:#16835f}
+html[data-theme="dark"] .admission-table-wrap th{background:#202d39;color:#c1ccd6}
+html[data-theme="dark"] .admission-table-wrap td{color:#d5dde5;border-color:#33414f}
+html[data-theme="dark"] .admission-table-wrap tr{background:var(--amaze-surface)}
+html[data-theme="dark"] .schedule-editor{border-color:var(--amaze-border)}
+html[data-theme="dark"] .admission-inline-form{background:#302b1f;color:#f1dfb6}
+html[data-theme="dark"] .admission-alert.error{background:#3a2223;color:#ffc5c1}
+html[data-theme="dark"] .admission-alert.success{background:#1d382c;color:#b8efd0}
