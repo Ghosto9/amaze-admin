@@ -12,10 +12,11 @@ function rowsToSheet(headers, rows) {
 
 test('SheetJS exposes every API used by Amaze exports', () => {
   for (const name of ['aoa_to_sheet', 'json_to_sheet', 'sheet_add_json', 'book_new',
-    'book_append_sheet', 'sheet_to_csv', 'encode_cell', 'book_to_buffer']) {
+    'book_append_sheet', 'sheet_to_csv', 'encode_cell']) {
     assert.equal(typeof XLSX.utils[name], 'function', name);
   }
   assert.equal(typeof XLSX.writeFile, 'function');
+  assert.equal(typeof XLSX.write, 'function');
 });
 
 test('Attendance workbook preserves headers, Excel date serials and duration formats', () => {
@@ -65,11 +66,13 @@ test('Admission workbook preserves fixed headers and row order with blank datase
   assert.equal(sheet.C2.v, 7000);
   assert.equal(sheet.D3.v, 0);
   const empty = rowsToSheet(headers, []);
-  assert.equal(empty['!ref'], 'A1');
+  assert.equal(empty['!ref'], 'A1:D1');
   const csv = XLSX.utils.sheet_to_csv(sheet);
   assert.match(csv, /Admission Number,Student Name,Course Fee,Pending Balance/);
   assert.match(csv, /ADM-001,Sample Student,7000,3500/);
-  assert.ok(XLSX.write(XLSX.utils.book_new(), { type: 'buffer', bookType: 'xlsx' }).length > 0);
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book, sheet, 'Admission Register');
+  assert.ok(XLSX.write(book, { type: 'buffer', bookType: 'xlsx' }).length > 0);
 });
 
 test('CSV escaping remains safe for commas, quotes and line breaks', () => {
