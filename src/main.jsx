@@ -292,16 +292,46 @@ function App() {
 
   async function changeOwnPassword(event) {
     event.preventDefault();
-    setError(''); setNotice('');
-    if (newPassword.length < 12) { setError('New password must be at least 12 characters.'); return; }
-    if (newPassword !== confirmNewPassword) { setError('The new passwords do not match.'); return; }
+    setError('');
+    setNotice('');
+
+    const nextPassword = newPassword;
+    if (nextPassword.length < 12) {
+      setError('New password must be at least 12 characters.');
+      return;
+    }
+    if (nextPassword !== confirmNewPassword) {
+      setError('The new passwords do not match.');
+      return;
+    }
+
     setBusy(true);
-    const { error: updateError } = await supabase.auth.updateUser({ password: newPassword });
-    setBusy(false);
-    if (updateError) { setError(updateError.message); return; }
-    setNewPassword(''); setConfirmNewPassword('');
-    setShowPasswordPanel(false);
-    setNotice('Password changed successfully.');
+    try {
+      // Refresh and validate the active session before attempting the password update.
+      // updateUser requires a valid authenticated session; this also surfaces expired sessions.
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      if (!sessionData?.session) {
+        setSession(null);
+        throw new Error('Your session has expired. Sign in again, then change your password.');
+      }
+
+      const { error: updateError } = await supabase.auth.updateUser({ password: nextPassword });
+      if (updateError) throw updateError;
+
+      setNewPassword('');
+      setConfirmNewPassword('');
+      setShowPasswordPanel(false);
+      setNotice('Password changed successfully.');
+    } catch (err) {
+      console.error('Change password failed:', err);
+      const message = typeof err?.message === 'string' && err.message.trim()
+        ? err.message
+        : 'Password could not be updated. Please try again.';
+      setError(message);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function resetPassword() {
