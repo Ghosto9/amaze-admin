@@ -31,16 +31,16 @@ export default function AppHeader({ supabase, session, role, activeView, onNavig
   const nav = role === 'admin'
     ? [{ id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard }, { id: 'admin', label: 'Admin', icon: ShieldCheck }, { id: 'accounts', label: 'Accounts', icon: Wallet }]
     : role === 'accounts'
-      ? [{ id: 'accounts', label: 'Accounts', icon: Wallet }]
+      ? [{ id: 'accounts-tab:collections', label: 'Collections', icon: Wallet }, { id: 'accounts-tab:expenses', label: 'Expenses', icon: ShieldCheck }]
       : [{ id: 'dashboard', label: 'My workspace', icon: LayoutDashboard }];
 
   return <>
     <header className="amaze-topbar">
-      <a className="amaze-topbar-brand" href="#" onClick={event => { event.preventDefault(); onNavigate(role === 'admin' ? 'dashboard' : role === 'accounts' ? 'accounts' : 'dashboard'); }}>
+      <a className="amaze-topbar-brand" href="#" onClick={event => { event.preventDefault(); onNavigate(role === 'admin' ? 'dashboard' : role === 'accounts' ? 'accounts-tab:collections' : 'dashboard'); }}>
         <img src="/amaze-logo-4x.png" alt="" /><span><strong>Amaze</strong><small>coding solutions</small></span>
       </a>
       <nav className="amaze-role-nav" aria-label="Workspace navigation">
-        {nav.map(item => <button key={item.id} className={activeView === item.id ? 'active' : ''} onClick={() => onNavigate(item.id)}><item.icon size={16}/><span>{item.label}</span></button>)}
+        {nav.map(item => <button key={item.id} className={(activeView === item.id || activeView === 'accounts' && item.id.startsWith('accounts-tab:')) ? 'active' : ''} onClick={() => onNavigate(item.id)}><item.icon size={16}/><span>{item.label}</span></button>)}
       </nav>
       <div className="amaze-header-actions">
         {session?.user?.id && <NotificationCenter supabase={supabase} currentUserId={session.user.id} onNavigate={url => onNavigate(url)} />}
