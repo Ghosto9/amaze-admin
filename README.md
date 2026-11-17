@@ -1,29 +1,106 @@
-# Attendance Amaze
+# Amaze Admin
 
-A small online staff attendance app. Staff sign in with their own Supabase account, clock in and out, see their shift history, and submit annual, sick, emergency, or other leave requests. An administrator can view the team log, approve or reject requests, and download an Excel-compatible CSV workbook.
+Amaze Admin is the internal management application for Amaze Coding Solutions. It brings staff attendance, admissions, student administration, and financial operations into a role-aware web application backed by Supabase.
 
-Live app: https://attendance-amaze.vercel.app
+## Application areas
 
-## Set up the online data store
+- **Admin workspace:** administrative dashboard and oversight, staff management, attendance review, student management, student attendance, admissions, and financial controls.
+- **Accounts workspace:** collections, outstanding balances, expense register, profit and loss, reconciliation, and reports. Access is restricted by the authenticated role and database row-level security.
+- **Staff workspace:** personal attendance and leave-request workflows.
+- **Student experience:** student-facing admission and fee information where enabled for the account.
+- **Notification Centre:** role-scoped notifications with unread status, filters, and supported in-app destinations.
 
-1. Create a Supabase project and open its SQL Editor.
-2. Run [`supabase/schema.sql`](supabase/schema.sql).
-3. In Supabase Auth, create one email/password account for each staff member. Set each user's `user_metadata.full_name` to the name to show in the attendance log.
-4. For the manager account, set `app_metadata.role` to `admin`. This must be app metadata, which staff cannot edit themselves.
-5. For local development, copy the project's URL and publishable key from the API settings into a local `.env` file using `.env.example` as the template.
+Available screens and actions depend on the authenticated user's `app_metadata.role` and the database policies. The client interface is not a substitute for Supabase authorization; sensitive reads and writes must remain protected by RLS and trusted server-side functions.
 
-## Run locally
+## Technology
 
-```sh
-npm install
-npm run dev
-```
+- React 19
+- Vite 6
+- Supabase Auth, Postgres, Row Level Security, and Realtime
+- Lucide React
+- Spreadsheet/CSV exports via the current `xlsx` dependency
 
-## Deploy to Vercel
+## Local development
 
-This project is configured in Vercel with `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. The Vercel rewrite is included. Supabase Auth's allowed redirect URLs should include the deployed site URL.
+Requirements: Node.js 22 or a compatible supported Node.js release, and npm.
 
-The manager's **Export Excel CSV** button downloads a UTF-8 CSV that opens directly in Excel, including lunch start/end and total net hours. Staff can start and end one lunch break per shift; total hours exclude the lunch duration. Timestamps are displayed in the browser's local timezone; the database stores them as UTC timestamps.
+1. Clone the repository.
+2. Install dependencies:
 
-Staff and the manager can submit leave requests from the **Leave requests** section. Requests remain pending until an administrator reviews them; managers cannot approve their own request. The leave request table and row-level security policies are included in `supabase/schema.sql` and the versioned migration under `supabase/migrations/`.
+   ```sh
+   npm install
+   ```
+
+3. Create a local `.env` file using `.env.example` as a reference. Set the Supabase project URL and publishable key:
+
+   ```env
+   VITE_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+   VITE_SUPABASE_PUBLISHABLE_KEY=YOUR_SUPABASE_PUBLISHABLE_KEY
+   ```
+
+4. Start the Vite development server:
+
+   ```sh
+   npm run dev
+   ```
+
+5. Create a production build:
+
+   ```sh
+   npm run build
+   ```
+
+6. Preview the production build locally:
+
+   ```sh
+   npm run preview
+   ```
+
+Never commit real credentials, service-role keys, passwords, or private environment files. The browser must use only the Supabase publishable key; privileged operations belong in appropriately protected server-side functions.
+
+## Supabase configuration
+
+The application expects an existing Supabase project configured with the schema and migrations required by the checked-out application version.
+
+- Apply only the migrations that have been reviewed for the target environment, in order.
+- Configure Auth users with trusted `app_metadata.role` values appropriate to their access. Do not use user-editable `user_metadata` as the source of authorization.
+- Keep Row Level Security enabled on application tables and views that expose protected data.
+- Validate access separately for Admin, Accounts, Staff, Student, and anonymous sessions.
+- Configure Supabase Auth redirect URLs for the deployed application origin.
+- Enable Realtime for tables that the application subscribes to, including notifications, only after validating the table's RLS and publication configuration.
+
+Do not replay migrations already applied to a production database. Use an isolated non-production Supabase project for functional and RLS testing. A Vercel preview deployment alone does not prove that database operations are isolated from production.
+
+## Vercel deployment
+
+The application is deployed as a Vite single-page application. Configure these Vercel environment variables for each environment:
+
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_PUBLISHABLE_KEY`
+
+Use environment-specific Supabase projects for Preview and Production. Confirm the Auth redirect allowlist, deployment commit, build logs, and database target before promoting a deployment. The repository's Vercel configuration supplies the SPA routing fallback.
+
+## Release validation
+
+Before merging or deploying a release, validate at minimum:
+
+- A clean dependency installation and successful `npm run build`.
+- Sign-in, sign-out, password-reset, and role resolution.
+- Admin, Accounts, Staff, Student, and anonymous database permissions.
+- Expense submission, Admin maker-checker review, approval/rejection, and posting behavior.
+- Admission, payment, fee-due, allocation, and receipt-correction workflows.
+- Attendance and leave-request workflows.
+- Notification visibility, unread/read updates, realtime delivery, and each supported navigation destination.
+- Spreadsheet and CSV exports, including headers, amounts, dates, and empty-data cases.
+- RLS policies and database migrations against the exact target schema.
+
+The integration branches and pull requests are review candidates, not automatic authorization to merge or deploy. Production migrations and production deployments require a separate release decision.
+
+## Available npm scripts
+
+| Script | Purpose |
+| --- | --- |
+| `npm run dev` | Start the local Vite development server |
+| `npm run build` | Build the application for production |
+| `npm run preview` | Preview the generated production build |
 
