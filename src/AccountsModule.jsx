@@ -95,10 +95,17 @@ export default function AccountsModule({ supabase, session, onBack, onBackLabel 
     setBusy(true); setError(''); setNotice('');
     const payload = { ...expenseForm, amount: Number(expenseForm.amount), approval_status: 'pending', status: 'submitted', created_by: session.user.id };
     delete payload.rejection_reason;
-    const { error: saveError } = await supabase.from('expenses').insert(payload);
+    const { data: savedExpense, error: saveError } = await supabase.from('expenses')
+      .insert(payload)
+      .select('id, created_by, approval_status, status')
+      .single();
     setBusy(false);
     if (saveError) { setError(saveError.message); return; }
-    setNotice('Expense submitted for Admin approval. It will not enter financial reports until approved and posted.');
+    if (!savedExpense || savedExpense.created_by !== session.user.id || savedExpense.approval_status !== 'pending' || savedExpense.status !== 'submitted') {
+      setError('Expense submission could not be verified. Refresh the register before retrying to avoid a duplicate entry.');
+      return;
+    }
+    setNotice('Expense submitted and verified for Admin approval. It will not enter financial reports until approved and posted.');
     setExpenseForm({ ...expenseForm, party: '', purpose: '', amount: '', invoice_ref: '', bank_upi_ref: '', remarks: '' });
     await refresh();
   }
