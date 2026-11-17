@@ -16,3 +16,33 @@
 
 /* Keep the admin Excel export readable without affecting leave-review actions. */
 .export-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-shrink:0}.export-button{min-height:42px;white-space:nowrap;justify-content:center}@media(max-width:600px){.page-heading{flex-wrap:wrap}.export-actions{width:100%;justify-content:flex-start}.export-button{min-height:40px}}
+
+
+/* Admin realtime expense notifications */
+.expense-notifications{position:relative;display:flex;align-items:center}
+.notification-bell{position:relative;width:38px;height:38px;border:1px solid #e8ecef;border-radius:10px;background:#fff;color:#52616d;display:grid;place-items:center}
+.notification-bell:hover{border-color:#16815d;color:#16815d;background:#f7fbf9}
+.notification-count{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;padding:0 4px;border:2px solid #fff;border-radius:99px;background:#d94841;color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center}
+.expense-notification-panel{position:absolute;z-index:30;right:0;top:48px;width:min(390px,calc(100vw - 28px));max-height:min(520px,calc(100vh - 100px));background:#fff;border:1px solid #e5eaed;border-radius:14px;box-shadow:0 18px 55px #172b4d20;overflow:hidden;display:flex;flex-direction:column}
+.expense-notification-heading{padding:16px 17px;border-bottom:1px solid #edf0f2;display:flex;align-items:center;justify-content:space-between}
+.expense-notification-heading strong{display:block;color:#263440;font:700 14px Manrope,sans-serif}
+.expense-notification-heading small{display:block;color:#87929b;font-size:11px;margin-top:4px}
+.expense-notification-heading button,.expense-live-toast button{border:0;background:transparent;color:#84909a;padding:5px;display:grid;place-items:center}
+.expense-notification-list{overflow:auto}
+.expense-notification-item{padding:14px 17px;border-bottom:1px solid #f0f2f4}
+.expense-notification-item-top{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.expense-notification-item-top strong{font-size:12px;color:#34414d;overflow:hidden;text-overflow:ellipsis}
+.expense-notification-item-top b{font-size:12px;color:#16815d;white-space:nowrap}
+.expense-notification-item p{font-size:12px;color:#65717c;margin:7px 0}
+.expense-notification-meta{display:flex;justify-content:space-between;gap:10px;color:#929ca5;font-size:10px}
+.expense-notification-empty{min-height:125px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;color:#929ca5;font-size:12px}
+.expense-notification-empty svg{color:#aab5bc}
+.expense-notification-foot{margin:0;padding:11px 17px;background:#fafbfc;border-top:1px solid #edf0f2;color:#929ca5;font-size:10px}
+.expense-notification-error{margin:10px 14px 0;padding:9px;border-radius:7px;background:#fff4e5;color:#8b5d18;font-size:11px}
+.expense-live-toast{position:absolute;z-index:31;right:0;top:48px;width:min(310px,calc(100vw - 28px));display:flex;align-items:center;gap:10px;padding:12px;background:#fff;border:1px solid #dcebe3;border-radius:12px;box-shadow:0 12px 35px #172b4d1c}
+.toast-icon{width:32px;height:32px;flex-shrink:0;border-radius:9px;background:#eaf7ef;color:#16815d;display:grid;place-items:center}
+.expense-live-toast>span:nth-child(2){min-width:0;flex:1}
+.expense-live-toast strong,.expense-live-toast small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.expense-live-toast strong{font-size:11px;color:#34414d}
+.expense-live-toast small{font-size:10px;color:#7d8993;margin-top:3px}
+@media(max-width:600px){.expense-notification-panel{right:-45px}.expense-live-toast{right:-45px}.user-menu{gap:7px}}
