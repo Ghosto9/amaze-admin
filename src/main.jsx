@@ -6,6 +6,7 @@ import { ArrowDownToLine, CalendarDays, CalendarCheck, Check, Clock3, Graduation
 import './style.css';
 import AdmissionModule from './AdmissionModule.jsx';
 import AccountsModule from './AccountsModule.jsx';
+import NotificationCenter from './NotificationCenter.jsx';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -99,6 +100,7 @@ function App() {
   const isStudent = role === 'student';
   // Admin landing page is the Dashboard; Admission and Attendance are separate workspaces.
   const [activeView, setActiveView] = useState('dashboard');
+  const [accountsInitialTab, setAccountsInitialTab] = useState('overview');
   const [staffForm, setStaffForm] = useState({ full_name: '', email: '', temporary_password: '' });
   const [staffUsers, setStaffUsers] = useState([]);
   const [studentRows, setStudentRows] = useState([]);
@@ -310,6 +312,25 @@ function App() {
     setActiveView(view);
   }
 
+  function handleNotificationNavigate(actionUrl) {
+    if (typeof actionUrl !== 'string') return;
+    const [path, query = ''] = actionUrl.split('?');
+    const params = new URLSearchParams(query);
+    if (path === '/accounts') {
+      const tab = params.get('tab');
+      setAccountsInitialTab(['overview', 'collections', 'outstanding', 'expenses', 'profit-loss', 'reconciliation', 'reports'].includes(tab) ? tab : 'overview');
+      if (isAdmin) navigateTo('accounts');
+      return;
+    }
+    if (path === '/admin' && isAdmin) {
+      navigateTo('admin');
+      return;
+    }
+    if (path === '/attendance') {
+      navigateTo('dashboard');
+    }
+  }
+
   async function createStaff(event) {
     event.preventDefault();
     setError('');
@@ -479,12 +500,12 @@ function App() {
     </form><p className="login-foot">Use the account credentials provided by your administrator.</p>
   </section><p className="copyright">Amaze Coding Solutions</p></main>;
 
-  if (isAccounts) return <AccountsModule supabase={supabase} session={session} onBack={signOut} onBackLabel="Sign out" />;
+  if (isAccounts) return <AccountsModule supabase={supabase} session={session} onBack={signOut} onBackLabel="Sign out" onNotificationNavigate={handleNotificationNavigate} />;
   if (!isAdmin && !isStaff && !isStudent) return <main className="admission-page"><AmazeBrand compact /><h1>Access unavailable</h1><p>Your account does not have an enabled application role. Contact the administrator.</p><button className="admission-quiet" onClick={signOut}>Sign out</button></main>;
   if (isStudent) return <AdmissionModule supabase={supabase} session={session} onSignOut={signOut} />;
 
   return <main className="app-shell">
-    <header className="topbar"><a className="wordmark" href="#" aria-label="Amaze Coding Solutions home"><AmazeBrand compact /></a><div className="user-menu">{isAdmin && <button type="button" className={activeView === 'dashboard' ? 'primary' : 'secondary'} onClick={() => navigateTo('dashboard')}>Dashboard</button>}<span className="avatar">{(session.user.user_metadata?.full_name || session.user.email || 'S')[0].toUpperCase()}</span><span className="user-email">{session.user.user_metadata?.full_name || session.user.email}</span><button type="button" className="secondary" onClick={() => { setError(''); setNotice(''); setShowPasswordPanel(v => !v); }}>Change password</button><button type="button" className="icon-button" onClick={signOut} disabled={busy} aria-label="Sign out" title="Sign out">{busy ? <span aria-hidden="true">…</span> : <LogOut size={18} />}</button></div></header>
+    <header className="topbar"><a className="wordmark" href="#" aria-label="Amaze Coding Solutions home"><AmazeBrand compact /></a><div className="user-menu">{session?.user?.id && <NotificationCenter supabase={supabase} currentUserId={session.user.id} onNavigate={handleNotificationNavigate} />} {isAdmin && <button type="button" className={activeView === 'dashboard' ? 'primary' : 'secondary'} onClick={() => navigateTo('dashboard')}>Dashboard</button>}<span className="avatar">{(session.user.user_metadata?.full_name || session.user.email || 'S')[0].toUpperCase()}</span><span className="user-email">{session.user.user_metadata?.full_name || session.user.email}</span><button type="button" className="secondary" onClick={() => { setError(''); setNotice(''); setShowPasswordPanel(v => !v); }}>Change password</button><button type="button" className="icon-button" onClick={signOut} disabled={busy} aria-label="Sign out" title="Sign out">{busy ? <span aria-hidden="true">…</span> : <LogOut size={18} />}</button></div></header>
     <section className="content">
       {showPasswordPanel && <section className="table-card dashboard-role-panel password-change-panel"><div className="table-heading"><div><h2>Change your password</h2><p>Set a new password for your current login. Minimum 12 characters.</p></div><button type="button" className="secondary" onClick={() => setShowPasswordPanel(false)}>Close</button></div><form className="staff-create-form" onSubmit={changeOwnPassword}><label>New password<input type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={newPassword} onChange={e=>setNewPassword(e.target.value)} /></label><label>Confirm new password<input type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={confirmNewPassword} onChange={e=>setConfirmNewPassword(e.target.value)} /></label><button className="primary" disabled={busy}>{busy ? 'Updating…' : 'Update password'}</button></form></section>}
       {isAdmin && activeView === 'admin' ? <>
@@ -537,7 +558,7 @@ function App() {
             {studentAttendanceRows.length===0 ? <tr><td className="empty" colSpan={5}>No attendance records found in this date range.</td></tr> : studentAttendanceRows.map(item=><tr key={item.id}><td>{item.attendance_date}</td><td>{item.students?.student_code||'—'}</td><td>{item.students?.full_name||'—'}</td><td>{item.attendance_status}</td><td>{item.remarks||'—'}</td></tr>)}
           </tbody></table></div>
         </section>
-      </> : isAdmin && activeView === 'admission' ? <AdmissionModule supabase={supabase} session={session} onSignOut={signOut} onBackToAdmin={() => navigateTo('admin')} embedded /> : isAdmin && activeView === 'accounts' ? <AccountsModule supabase={supabase} session={session} onBack={() => navigateTo('dashboard')} onBackLabel="Back to launcher" /> : isAdmin && activeView === 'student' ? <>
+      </> : isAdmin && activeView === 'admission' ? <AdmissionModule supabase={supabase} session={session} onSignOut={signOut} onBackToAdmin={() => navigateTo('admin')} embedded /> : isAdmin && activeView === 'accounts' ? <AccountsModule supabase={supabase} session={session} onBack={() => navigateTo('dashboard')} onBackLabel="Back to launcher" initialTab={accountsInitialTab} /> : isAdmin && activeView === 'student' ? <>
         <div className="page-heading"><div><p className="eyebrow">ADMIN VIEW · STUDENT ROLE</p><h1>Student Dashboard</h1><p className="subhead">Student dashboard entry point for administrative review.</p></div><button className="secondary" onClick={() => navigateTo('dashboard')}>Back to launcher</button></div>
         <section className="table-card dashboard-role-panel"><h2>Student workspace</h2><p>Student sign-ins continue to see only their own linked admission, fee and attendance information. Admin does not impersonate a student from this screen.</p></section>
       </> : isAdmin && activeView === 'staff' ? <>
