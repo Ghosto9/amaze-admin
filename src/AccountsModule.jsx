@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import * as XLSX from 'xlsx';
 import './accounts.css';
+import NotificationCenter from './NotificationCenter.jsx';
 
 const money = value => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(Number(value || 0));
 const dateLabel = value => value ? new Date(value).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : '—';
@@ -211,7 +212,7 @@ export default function AccountsModule({ supabase, session, onBack, onBackLabel 
     // Data is shown only when the database independently authorizes the Accounts role through RLS.
   }
 
-  if (isAccounts && (busy || error)) return <main className="accounts-page"><header className="accounts-header"><div><p className="accounts-eyebrow">AMAZE ACCOUNTS</p><h1>Accounts workspace</h1><p>Your sign-in is recognized. Financial access is controlled separately.</p></div><button className="accounts-button quiet" onClick={onBack}>Sign out</button></header><section className="accounts-permission"><h2>Access is safely restricted</h2><p>{busy ? 'Checking approved finance permissions…' : 'Finance permissions have not yet been approved and enabled for this account. No student, admission, receipt, fee balance, allocation, expense or bank records are displayed.'}</p></section></main>;
+  if (isAccounts && (busy || error)) return <main className="accounts-page"><header className="accounts-header"><div><p className="accounts-eyebrow">AMAZE ACCOUNTS</p><h1>Accounts workspace</h1><p>Your sign-in is recognized. Financial access is controlled separately.</p></div><div className="accounts-header-actions">{isAccounts && <NotificationCenter supabase={supabase} currentUserId={session.user.id} />}<button className="accounts-button quiet" onClick={onBack}>Sign out</button></div></header><section className="accounts-permission"><h2>Access is safely restricted</h2><p>{busy ? 'Checking approved finance permissions…' : 'Finance permissions have not yet been approved and enabled for this account. No student, admission, receipt, fee balance, allocation, expense or bank records are displayed.'}</p></section></main>;
 
   const tabs = isAccounts
     ? [['overview','Overview'], ['expenses','Expenses']]
@@ -223,7 +224,7 @@ export default function AccountsModule({ supabase, session, onBack, onBackLabel 
   return <main className="accounts-page">
     <header className="accounts-header">
       <div><p className="accounts-eyebrow">AMAZE ACCOUNTS</p><h1>Accounts Dashboard</h1><p>Financial operations, expense control and reporting</p></div>
-      <div className="accounts-header-actions"><button className="accounts-button quiet" onClick={onBack}>{onBackLabel}</button><button className="accounts-button" onClick={refresh} disabled={busy}>Refresh</button></div>
+      <div className="accounts-header-actions">{isAccounts && <NotificationCenter supabase={supabase} currentUserId={session.user.id} />}<button className="accounts-button quiet" onClick={onBack}>{onBackLabel}</button><button className="accounts-button" onClick={refresh} disabled={busy}>Refresh</button></div>
     </header>
     {error && <div className="accounts-alert error" role="alert">{isAccounts ? 'Finance permissions have not been approved and enabled for this account. No financial records are displayed.' : error}</div>}
     {notice && <div className="accounts-alert" role="status">{notice}</div>}
