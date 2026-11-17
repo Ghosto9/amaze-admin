@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import * as XLSX from 'xlsx';
 import './accounts.css';
+import NotificationCenter from './NotificationCenter.jsx';
 
 const money = value => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(Number(value || 0));
 const dateLabel = value => value ? new Date(value).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : '—';
@@ -15,11 +16,11 @@ const fetchAllRows = async (buildQuery, pageSize = 1000) => {
   }
 };
 
-export default function AccountsModule({ supabase, session, onBack, onBackLabel = 'Back to Dashboard' }) {
+export default function AccountsModule({ supabase, session, onBack, onBackLabel = 'Back to Dashboard', initialTab, onNotificationNavigate }) {
   const role = session?.user?.app_metadata?.role;
   const isAdmin = role === 'admin';
   const isAccounts = role === 'accounts';
-  const [tab, setTab] = useState(role === 'accounts' ? 'collections' : 'overview');
+  const [tab, setTab] = useState(initialTab || (role === 'accounts' ? 'collections' : 'overview'));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -205,7 +206,7 @@ export default function AccountsModule({ supabase, session, onBack, onBackLabel 
   return <main className="accounts-page">
     <header className="accounts-header">
       <div><p className="accounts-eyebrow">AMAZE ACCOUNTS</p><h1>Accounts Dashboard</h1><p>Financial operations, expense control and reporting</p></div>
-      <div className="accounts-header-actions"><button className="accounts-button quiet" onClick={onBack}>{onBackLabel}</button><button className="accounts-button" onClick={refresh} disabled={busy}>Refresh</button></div>
+      <div className="accounts-header-actions">{isAccounts && <NotificationCenter supabase={supabase} currentUserId={session.user.id} onNavigate={url => { const match = /^\/accounts\?tab=(overview|collections|outstanding|expenses|profit-loss|reconciliation|reports)$/.exec(url || ''); if (match) setTab(match[1]); if (onNotificationNavigate) onNotificationNavigate(url); }} />}<button className="accounts-button quiet" onClick={onBack}>{onBackLabel}</button><button className="accounts-button" onClick={refresh} disabled={busy}>Refresh</button></div>
     </header>
     {error && <div className="accounts-alert error" role="alert">{error}</div>}
     {notice && <div className="accounts-alert" role="status">{notice}</div>}
