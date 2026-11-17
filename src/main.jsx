@@ -6,6 +6,7 @@ import { ArrowDownToLine, CalendarDays, CalendarCheck, Check, Clock3, Graduation
 import './style.css';
 import AdmissionModule from './AdmissionModule.jsx';
 import AccountsModule from './AccountsModule.jsx';
+import { resolveNotificationDestination } from './notificationRoutes.js';
 import NotificationCenter from './NotificationCenter.jsx';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
@@ -313,25 +314,20 @@ function App() {
   }
 
   function handleNotificationNavigate(actionUrl) {
-    if (typeof actionUrl !== 'string') return;
-    const [path, query = ''] = actionUrl.split('?');
-    const params = new URLSearchParams(query);
-    if (path === '/accounts') {
-      const tab = params.get('tab');
-      setAccountsInitialTab(['overview', 'collections', 'outstanding', 'expenses', 'profit-loss', 'reconciliation', 'reports'].includes(tab) ? tab : 'overview');
-      if (isAdmin) navigateTo('accounts');
+    const destination = resolveNotificationDestination(actionUrl, role);
+    if (!destination) return;
+
+    if (destination.type === 'accounts') {
+      setAccountsInitialTab(destination.tab);
+      if (destination.navigate) navigateTo('accounts');
       return;
     }
-    if (path === '/admin' && isAdmin) {
-      const view = params.get('view');
-      // Notification links may target a specific Admin workspace. Keep the
-      // destination allowlisted so arbitrary URLs cannot change application state.
-      if (view === 'attendance') navigateTo('attendance');
-      else navigateTo('admin');
+    if (destination.type === 'admin') {
+      navigateTo(destination.view);
       return;
     }
-    if (path === '/attendance') {
-      navigateTo('dashboard');
+    if (destination.type === 'attendance') {
+      navigateTo(destination.view);
     }
   }
 
