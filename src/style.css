@@ -226,3 +226,24 @@ html[data-theme="dark"] .login-card .forgot-password,
 html[data-theme="dark"] .login-card .password-visibility{color:var(--amaze-accent)}
 html[data-theme="dark"] .login-card .message.success{background:#1d382c;color:#b8efd0}
 html[data-theme="dark"] .login-card .message.error{background:#3a2223;color:#ffc5c1}
+
+
+/* Compact premium sign-in layout */
+.login-wrap{min-height:100svh;gap:12px;padding:20px}
+.login-card{width:min(100%,390px);padding:28px 30px;border-radius:18px}
+.login-card .amaze-brand{gap:9px;margin-bottom:8px}
+.login-card .amaze-brand-symbol{width:46px;height:46px;flex-basis:46px}
+.login-card .amaze-brand-copy strong{font-size:22px}
+.login-card .amaze-brand-copy>span{font-size:9px;letter-spacing:1.2px;margin-top:3px}
+.login-card .eyebrow{font-size:9px;letter-spacing:1.5px;margin:5px 0 0}
+.login-card h1{font-size:25px;line-height:1.2;margin:8px 0 5px}
+.login-card .subhead{font-size:13px}
+.login-card form{gap:13px;margin-top:21px}
+.login-card label{gap:6px;font-size:12px}
+.login-card input{height:42px;font-size:13px}
+.login-card .password-field input{padding-right:64px}
+.login-card .primary.full{height:43px;margin-top:0}
+.login-card .login-actions{margin-top:-2px}
+.login-card .login-foot{font-size:11px;margin:15px 0 0;line-height:1.45}
+.login-wrap>.copyright{font-size:10px;margin:0}
+@media(max-width:480px){.login-wrap{padding:16px}.login-card{padding:24px 22px}.login-card h1{font-size:23px}}
