@@ -1,0 +1,29 @@
+name: Repository build check
+
+on:
+  push:
+    branches:
+      - chore/repo-health-lockfile-ci
+  pull_request:
+    branches:
+      - integration/amaze-admin-release
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Install dependencies and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build application
+        run: npm run build
