@@ -207,3 +207,22 @@ html[data-theme="dark"] .accounts-tabs button.active{color:var(--amaze-accent)}
 .accounts-page{color:var(--amaze-text)}
 @media(max-width:820px){.amaze-topbar{gap:10px;padding:9px 14px;flex-wrap:wrap}.amaze-topbar-brand{min-width:auto;flex:1}.amaze-role-nav{order:3;flex-basis:100%;overflow-x:auto}.amaze-header-actions{margin-left:auto}.amaze-profile-name{display:none}.amaze-role-nav button{padding:9px 11px}}
 @media(max-width:480px){.amaze-topbar-brand img{width:40px;height:40px}.amaze-topbar-brand strong{font-size:19px}.amaze-header-actions{gap:6px}.amaze-icon-action{width:40px;height:40px}.amaze-settings-drawer{padding:20px}.accounts-shared-toolbar h1{font-size:21px}}
+
+
+/* Dark theme: authentication and signed-out screens */
+html[data-theme="dark"] .login-wrap,
+html[data-theme="dark"] .setup{background:var(--amaze-bg);color:var(--amaze-text)}
+html[data-theme="dark"] .login-card{background:var(--amaze-surface);border-color:var(--amaze-border);color:var(--amaze-text);box-shadow:0 14px 50px #0005}
+html[data-theme="dark"] .login-card h1,
+html[data-theme="dark"] .login-card h2{color:var(--amaze-text)}
+html[data-theme="dark"] .login-card .subhead,
+html[data-theme="dark"] .login-card .login-foot{color:var(--amaze-muted)}
+html[data-theme="dark"] .login-card label{color:#d7e0e8}
+html[data-theme="dark"] .login-card input{background:#111a22;color:#f0f4f7;border-color:#465564;color-scheme:dark}
+html[data-theme="dark"] .login-card input::placeholder{color:#a8b4c0;opacity:1}
+html[data-theme="dark"] .login-card input:focus{border-color:var(--amaze-accent);box-shadow:0 0 0 3px #4fc39a24}
+html[data-theme="dark"] .login-card .eyebrow{color:var(--amaze-accent)}
+html[data-theme="dark"] .login-card .forgot-password,
+html[data-theme="dark"] .login-card .password-visibility{color:var(--amaze-accent)}
+html[data-theme="dark"] .login-card .message.success{background:#1d382c;color:#b8efd0}
+html[data-theme="dark"] .login-card .message.error{background:#3a2223;color:#ffc5c1}
