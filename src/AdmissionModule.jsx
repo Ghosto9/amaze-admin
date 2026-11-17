@@ -79,7 +79,8 @@ export default function AdmissionModule({ supabase, session, onSignOut, onBackTo
   async function addStudent(e) {
     e.preventDefault();
     if (!isAdmin) return;
-    if (await runAction(() => supabase.from('students').insert(studentForm), 'Student added.')) setStudentForm({ student_code: '', full_name: '', phone: '', email: '' });
+    const payload = { ...studentForm, phone: studentForm.phone.trim() || null, email: studentForm.email.trim() || null };
+    if (await runAction(() => supabase.from('students').insert(payload), 'Student added.')) setStudentForm({ student_code: '', full_name: '', phone: '', email: '' });
   }
   async function addCourse(e) {
     e.preventDefault();
