@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import * as XLSX from 'xlsx';
 import './accounts.css';
-import ExpenseNotifications from './ExpenseNotifications.jsx';
 
 const money = value => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(Number(value || 0));
 const dateLabel = value => value ? new Date(value).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : '—';
@@ -224,7 +223,7 @@ export default function AccountsModule({ supabase, session, onBack, onBackLabel 
   return <main className="accounts-page">
     <header className="accounts-header">
       <div><p className="accounts-eyebrow">AMAZE ACCOUNTS</p><h1>Accounts Dashboard</h1><p>Financial operations, expense control and reporting</p></div>
-      <div className="accounts-header-actions">{isAdmin && <ExpenseNotifications supabase={supabase} currentUserId={session.user.id} />}<button className="accounts-button quiet" onClick={onBack}>{onBackLabel}</button><button className="accounts-button" onClick={refresh} disabled={busy}>Refresh</button></div>
+      <div className="accounts-header-actions"><button className="accounts-button quiet" onClick={onBack}>{onBackLabel}</button><button className="accounts-button" onClick={refresh} disabled={busy}>Refresh</button></div>
     </header>
     {error && <div className="accounts-alert error" role="alert">{isAccounts ? 'Finance permissions have not been approved and enabled for this account. No financial records are displayed.' : error}</div>}
     {notice && <div className="accounts-alert" role="status">{notice}</div>}
