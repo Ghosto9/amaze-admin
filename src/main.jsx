@@ -323,7 +323,11 @@ function App() {
       return;
     }
     if (path === '/admin' && isAdmin) {
-      navigateTo('admin');
+      const view = params.get('view');
+      // Notification links may target a specific Admin workspace. Keep the
+      // destination allowlisted so arbitrary URLs cannot change application state.
+      if (view === 'attendance') navigateTo('attendance');
+      else navigateTo('admin');
       return;
     }
     if (path === '/attendance') {
