@@ -6,6 +6,7 @@ import { ArrowDownToLine, CalendarDays, CalendarCheck, Check, Clock3, Graduation
 import './style.css';
 import AdmissionModule from './AdmissionModule.jsx';
 import AccountsModule from './AccountsModule.jsx';
+import NotificationCenter from './NotificationCenter.jsx';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -82,6 +83,9 @@ function App() {
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [recoveryMode, setRecoveryMode] = useState(false);
+  const [recoveryPassword, setRecoveryPassword] = useState('');
+  const [confirmRecoveryPassword, setConfirmRecoveryPassword] = useState('');
   const [rows, setRows] = useState([]);
   const [leaveRows, setLeaveRows] = useState([]);
   const [leaveType, setLeaveType] = useState('annual');
@@ -117,9 +121,38 @@ function App() {
 
   useEffect(() => {
     if (!supabase) return;
-    supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = supabase.auth.onAuthStateChange((_event, value) => setSession(value));
-    return () => data.subscription.unsubscribe();
+
+    // Subscribe before reading the persisted session so recovery events are not missed.
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, value) => {
+      setSession(value);
+      if (event === 'PASSWORD_RECOVERY') {
+        setRecoveryMode(true);
+        setRecoveryPassword('');
+        setConfirmRecoveryPassword('');
+        setError('');
+        setNotice('Choose a new password to finish recovering your account.');
+      }
+    });
+
+    // Supabase reports expired/invalid recovery links in the URL fragment.
+    const callbackParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const callbackError = callbackParams.get('error');
+    const callbackErrorCode = callbackParams.get('error_code');
+    if (callbackError) {
+      const message = callbackErrorCode === 'otp_expired'
+        ? 'This password recovery link has expired or was already used. Request a new link and open the newest email.'
+        : 'This password recovery link is invalid. Request a new link and try again.';
+      setError(message);
+      setNotice('');
+      window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
+    }
+
+    supabase.auth.getSession().then(({ data, error: sessionError }) => {
+      if (sessionError) setError(sessionError.message);
+      setSession(data.session);
+    });
+
+    return () => subscription.unsubscribe();
   }, []);
 
   useEffect(() => {
@@ -223,18 +256,83 @@ function App() {
     if (signInError) setError(signInError.message);
   }
 
+  async function saveRecoveryPassword(event) {
+    event.preventDefault();
+    setError('');
+    setNotice('');
+    if (recoveryPassword.length < 12) {
+      setError('New password must be at least 12 characters.');
+      return;
+    }
+    if (recoveryPassword !== confirmRecoveryPassword) {
+      setError('The new passwords do not match.');
+      return;
+    }
+
+    setBusy(true);
+    const { error: updateError } = await supabase.auth.updateUser({ password: recoveryPassword });
+    if (updateError) {
+      setBusy(false);
+      setError(updateError.message);
+      return;
+    }
+
+    // End the recovery session locally so the user can verify the new password
+    // through the normal sign-in flow. This does not alter roles or user metadata.
+    const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' });
+    setBusy(false);
+    setSession(null);
+    setRecoveryMode(false);
+    setRecoveryPassword('');
+    setConfirmRecoveryPassword('');
+    setPassword('');
+    setNotice(signOutError
+      ? 'Password updated. Please sign in again with your new password.'
+      : 'Password updated successfully. Sign in with your new password.');
+  }
+
   async function changeOwnPassword(event) {
     event.preventDefault();
-    setError(''); setNotice('');
-    if (newPassword.length < 12) { setError('New password must be at least 12 characters.'); return; }
-    if (newPassword !== confirmNewPassword) { setError('The new passwords do not match.'); return; }
+    setError('');
+    setNotice('');
+
+    const nextPassword = newPassword;
+    if (nextPassword.length < 12) {
+      setError('New password must be at least 12 characters.');
+      return;
+    }
+    if (nextPassword !== confirmNewPassword) {
+      setError('The new passwords do not match.');
+      return;
+    }
+
     setBusy(true);
-    const { error: updateError } = await supabase.auth.updateUser({ password: newPassword });
-    setBusy(false);
-    if (updateError) { setError(updateError.message); return; }
-    setNewPassword(''); setConfirmNewPassword('');
-    setShowPasswordPanel(false);
-    setNotice('Password changed successfully.');
+    try {
+      // Refresh and validate the active session before attempting the password update.
+      // updateUser requires a valid authenticated session; this also surfaces expired sessions.
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      if (!sessionData?.session) {
+        setSession(null);
+        throw new Error('Your session has expired. Sign in again, then change your password.');
+      }
+
+      const { error: updateError } = await supabase.auth.updateUser({ password: nextPassword });
+      if (updateError) throw updateError;
+
+      setNewPassword('');
+      setConfirmNewPassword('');
+      setShowPasswordPanel(false);
+      setNotice('Password changed successfully.');
+    } catch (err) {
+      console.error('Change password failed:', err);
+      const message = typeof err?.message === 'string' && err.message.trim()
+        ? err.message
+        : 'Password could not be updated. Please try again.';
+      setError(message);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function resetPassword() {
@@ -460,6 +558,21 @@ function App() {
 
   if (!supabase) return <main className="setup"><AmazeBrand /><h1>One place to clock in.</h1><p>Add your Supabase project URL and publishable key to <code>.env</code>, then start the app. Setup steps are in the README.</p></main>;
 
+  if (recoveryMode) return <main className="login-wrap"><section className="login-card">
+    <AmazeBrand />
+    <p className="eyebrow">ACCOUNT RECOVERY</p>
+    <h1>Set a new password</h1>
+    <p className="subhead">Choose a new password of at least 12 characters.</p>
+    {error && <p className="message error" role="alert">{error}</p>}
+    {notice && <p className="message success" role="status">{notice}</p>}
+    <form onSubmit={saveRecoveryPassword}>
+      <label>New password<input type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={recoveryPassword} onChange={(event) => setRecoveryPassword(event.target.value)} /></label>
+      <label>Confirm new password<input type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={confirmRecoveryPassword} onChange={(event) => setConfirmRecoveryPassword(event.target.value)} /></label>
+      <button className="primary full" disabled={busy}>{busy ? 'Updating password…' : 'Update password'}</button>
+    </form>
+    <p className="login-foot">After updating, sign in with your new password.</p>
+  </section><p className="copyright">Amaze Coding Solutions</p></main>;
+
   if (!session) return <main className="login-wrap"><section className="login-card">
     <AmazeBrand />
     <p className="eyebrow">MANAGEMENT APPLICATION</p><h1>Good day</h1><p className="subhead">Sign in to access your workspace.</p>
@@ -483,7 +596,7 @@ function App() {
   if (isStudent) return <AdmissionModule supabase={supabase} session={session} onSignOut={signOut} />;
 
   return <main className="app-shell">
-    <header className="topbar"><a className="wordmark" href="#" aria-label="Amaze Coding Solutions home"><AmazeBrand compact /></a><div className="user-menu">{isAdmin && <button type="button" className={activeView === 'dashboard' ? 'primary' : 'secondary'} onClick={() => navigateTo('dashboard')}>Dashboard</button>}<span className="avatar">{(session.user.user_metadata?.full_name || session.user.email || 'S')[0].toUpperCase()}</span><span className="user-email">{session.user.user_metadata?.full_name || session.user.email}</span><button type="button" className="secondary" onClick={() => { setError(''); setNotice(''); setShowPasswordPanel(v => !v); }}>Change password</button><button type="button" className="icon-button" onClick={signOut} disabled={busy} aria-label="Sign out" title="Sign out">{busy ? <span aria-hidden="true">…</span> : <LogOut size={18} />}</button></div></header>
+    <header className="topbar"><a className="wordmark" href="#" aria-label="Amaze Coding Solutions home"><AmazeBrand compact /></a><div className="user-menu">{session?.user?.id && <NotificationCenter supabase={supabase} currentUserId={session.user.id} />} {isAdmin && <button type="button" className={activeView === 'dashboard' ? 'primary' : 'secondary'} onClick={() => navigateTo('dashboard')}>Dashboard</button>}<span className="avatar">{(session.user.user_metadata?.full_name || session.user.email || 'S')[0].toUpperCase()}</span><span className="user-email">{session.user.user_metadata?.full_name || session.user.email}</span><button type="button" className="secondary" onClick={() => { setError(''); setNotice(''); setShowPasswordPanel(v => !v); }}>Change password</button><button type="button" className="icon-button" onClick={signOut} disabled={busy} aria-label="Sign out" title="Sign out">{busy ? <span aria-hidden="true">…</span> : <LogOut size={18} />}</button></div></header>
     <section className="content">
       {showPasswordPanel && <section className="table-card dashboard-role-panel password-change-panel"><div className="table-heading"><div><h2>Change your password</h2><p>Set a new password for your current login. Minimum 12 characters.</p></div><button type="button" className="secondary" onClick={() => setShowPasswordPanel(false)}>Close</button></div><form className="staff-create-form" onSubmit={changeOwnPassword}><label>New password<input type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={newPassword} onChange={e=>setNewPassword(e.target.value)} /></label><label>Confirm new password<input type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={confirmNewPassword} onChange={e=>setConfirmNewPassword(e.target.value)} /></label><button className="primary" disabled={busy}>{busy ? 'Updating…' : 'Update password'}</button></form></section>}
       {isAdmin && activeView === 'admin' ? <>
