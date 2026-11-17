@@ -5,6 +5,7 @@ import * as XLSX from 'xlsx';
 import { ArrowDownToLine, CalendarDays, CalendarCheck, Check, Clock3, GraduationCap, LayoutDashboard, LogOut, UsersRound, Wallet, UserPlus, X } from 'lucide-react';
 import './style.css';
 import AdmissionModule from './AdmissionModule.jsx';
+import AccountsModule from './AccountsModule.jsx';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -477,7 +478,7 @@ function App() {
     </form><p className="login-foot">Use the account credentials provided by your administrator.</p>
   </section><p className="copyright">Amaze Coding Solutions</p></main>;
 
-  if (isAccounts) return <main className="admission-page"><header className="admission-header"><div className="amaze-page-heading"><AmazeBrand compact /><span className="admission-eyebrow">AMAZE ACCOUNTS</span><h1>Accounts workspace is being completed</h1><p>Your sign-in is recognized, but finance permissions have not yet been approved and enabled.</p></div><button className="admission-quiet" onClick={signOut}>Sign out</button></header><section className="admission-panel"><h2>Access is safely restricted</h2><p>No student, admission, receipt, fee balance, allocation or correction records are loaded for this role yet.</p></section></main>;
+  if (isAccounts) return <AccountsModule supabase={supabase} session={session} onBack={signOut} onBackLabel="Sign out" />;
   if (!isAdmin && !isStaff && !isStudent) return <main className="admission-page"><AmazeBrand compact /><h1>Access unavailable</h1><p>Your account does not have an enabled application role. Contact the administrator.</p><button className="admission-quiet" onClick={signOut}>Sign out</button></main>;
   if (isStudent) return <AdmissionModule supabase={supabase} session={session} onSignOut={signOut} />;
 
@@ -535,10 +536,7 @@ function App() {
             {studentAttendanceRows.length===0 ? <tr><td className="empty" colSpan={5}>No attendance records found in this date range.</td></tr> : studentAttendanceRows.map(item=><tr key={item.id}><td>{item.attendance_date}</td><td>{item.students?.student_code||'—'}</td><td>{item.students?.full_name||'—'}</td><td>{item.attendance_status}</td><td>{item.remarks||'—'}</td></tr>)}
           </tbody></table></div>
         </section>
-      </> : isAdmin && activeView === 'admission' ? <AdmissionModule supabase={supabase} session={session} onSignOut={signOut} onBackToAdmin={() => navigateTo('admin')} embedded /> : isAdmin && activeView === 'accounts' ? <>
-        <div className="page-heading"><div><p className="eyebrow">ADMIN VIEW · ACCOUNTS ROLE</p><h1>Accounts Dashboard</h1><p className="subhead">Accounts workspace access is visible to Admin. Operational Accounts permissions remain separate from Admin.</p></div><button className="secondary" onClick={() => navigateTo('dashboard')}>Back to launcher</button></div>
-        <section className="table-card dashboard-role-panel"><h2>Accounts workspace</h2><p>Use this view to plan and review the Accounts role. Finance actions and data access for the Accounts login are not enabled by this Admin dashboard shortcut.</p></section>
-      </> : isAdmin && activeView === 'student' ? <>
+      </> : isAdmin && activeView === 'admission' ? <AdmissionModule supabase={supabase} session={session} onSignOut={signOut} onBackToAdmin={() => navigateTo('admin')} embedded /> : isAdmin && activeView === 'accounts' ? <AccountsModule supabase={supabase} session={session} onBack={() => navigateTo('dashboard')} onBackLabel="Back to launcher" /> : activeView === 'student' ? <>
         <div className="page-heading"><div><p className="eyebrow">ADMIN VIEW · STUDENT ROLE</p><h1>Student Dashboard</h1><p className="subhead">Student dashboard entry point for administrative review.</p></div><button className="secondary" onClick={() => navigateTo('dashboard')}>Back to launcher</button></div>
         <section className="table-card dashboard-role-panel"><h2>Student workspace</h2><p>Student sign-ins continue to see only their own linked admission, fee and attendance information. Admin does not impersonate a student from this screen.</p></section>
       </> : isAdmin && activeView === 'staff' ? <>
