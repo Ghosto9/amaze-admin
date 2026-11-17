@@ -20,8 +20,9 @@ create table if not exists public.notifications (
 create index if not exists notifications_recipient_created_idx on public.notifications (recipient_id, created_at desc);
 create index if not exists notifications_recipient_unread_idx on public.notifications (recipient_id, read_at) where read_at is null;
 alter table public.notifications enable row level security;
-revoke all on public.notifications from anon;
-grant select, update (read_at) on public.notifications to authenticated;
+revoke all privileges on public.notifications from anon, authenticated;
+grant select on public.notifications to authenticated;
+grant update (read_at) on public.notifications to authenticated;
 create policy notifications_read_own on public.notifications for select to authenticated using (recipient_id = (select auth.uid()));
 create policy notifications_mark_own_read on public.notifications for update to authenticated using (recipient_id = (select auth.uid())) with check (recipient_id = (select auth.uid()));
 
