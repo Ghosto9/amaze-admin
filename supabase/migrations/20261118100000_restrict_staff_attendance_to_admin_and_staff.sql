@@ -7,9 +7,11 @@ drop policy if exists "Staff can view own attendance; admins can view all" on pu
 create policy "Admin and Staff can view staff attendance"
   on public.attendance for select to authenticated
   using (
-    (select auth.uid()) = user_id
-    and (select auth.jwt() -> 'app_metadata' ->> 'role') in ('admin','staff')
-    or (select auth.jwt() -> 'app_metadata' ->> 'role') = 'admin'
+    (select auth.jwt() -> 'app_metadata' ->> 'role') = 'admin'
+    or (
+      user_id = (select auth.uid())
+      and (select auth.jwt() -> 'app_metadata' ->> 'role') = 'staff'
+    )
   );
 
 create policy "Admin and Staff can clock in"
