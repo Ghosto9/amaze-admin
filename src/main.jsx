@@ -473,39 +473,45 @@ function App() {
   const ownActive = Boolean(ownActiveRow);
   const todaysCount = useMemo(() => rows.filter((row) => new Date(row.clock_in).toDateString() === now.toDateString()).length, [rows, now]);
 
-  function exportCsv() {
-    const csv = [
-      ['Staff name', 'Role', 'Clock in', 'Clock out', 'Total attendance hours'],
+  function exportRows() {
+    const headers = ['Staff name', 'Role', 'Clock in', 'Clock out', 'Total attendance hours'];
+    return [
+      headers,
       ...rows.map((row) => {
         const end = row.clock_out ? new Date(row.clock_out) : now;
         const totalMs = Math.max(0, end.getTime() - new Date(row.clock_in).getTime());
-        return [row.staff_name, row.user_id === session.user.id ? (isAdmin ? 'Admin' : 'Staff') : 'Staff', time(row.clock_in), time(row.clock_out), durationLabel(totalMs)];
+        const rowRole = row.user_id === session.user.id
+          ? (isAdmin ? 'Admin' : 'Staff')
+          : 'Staff';
+        return [
+          row.staff_name || '',
+          rowRole,
+          excelDateTime(row.clock_in),
+          excelDateTime(row.clock_out),
+          totalMs / 86400000,
+        ];
       }),
-    ].map((line) => line.map(escapeCsv).join(',')).join('\r\n');
+    ];
+  }
+
+  function exportCsv() {
+    const data = exportRows().map((line) => line.map(escapeCsv).join(',')).join('\\r\\n');
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }));
+    link.href = URL.createObjectURL(new Blob(['\\uFEFF' + data], { type: 'text/csv;charset=utf-8' }));
     link.download = `attendance-${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
     URL.revokeObjectURL(link.href);
   }
 
   function exportXlsx() {
-    const headers = ['Staff name', 'Role', 'Clock in', 'Clock out', 'Total attendance hours'];
-    const data = [
-      headers,
-      ...rows.map((row) => {
-        const end = row.clock_out ? new Date(row.clock_out) : now;
-        const totalMs = Math.max(0, end.getTime() - new Date(row.clock_in).getTime());
-        return [row.staff_name || '', row.user_id === session.user.id ? (isAdmin ? 'Admin' : 'Staff') : 'Staff', excelDateTime(row.clock_in), excelDateTime(row.clock_out), totalMs / 86400000];
-      }),
-    ];
+    const data = exportRows();
     const worksheet = XLSX.utils.aoa_to_sheet(data);
     for (let r = 1; r < data.length; r += 1) {
-      for (const c of [1, 2]) {
-        const cell = worksheet[XLSX.utils.encode_cell({ r, c })];
+      for (const col of [2, 3]) {
+        const cell = worksheet[XLSX.utils.encode_cell({ r, c: col })];
         if (cell && typeof cell.v === 'number') cell.z = 'dd mmm yyyy, hh:mm:ss';
       }
-      const hoursCell = worksheet[XLSX.utils.encode_cell({ r, c: 3 })];
+      const hoursCell = worksheet[XLSX.utils.encode_cell({ r, c: 4 })];
       if (hoursCell && typeof hoursCell.v === 'number') hoursCell.z = '[h]:mm:ss';
     }
     worksheet['!cols'] = [{ wch: 22 }, { wch: 12 }, { wch: 24 }, { wch: 24 }, { wch: 24 }];
