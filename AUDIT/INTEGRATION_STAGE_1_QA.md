@@ -40,3 +40,28 @@ Status: IN PROGRESS — no release promotion.
 - Keep leaked-password protection, real browser attendance CRUD, Admin RPC positive/edge-case tests, and all-role functional QA as release blockers.
 - No merge to main or production deployment until every acceptance gate in AUDIT/STABILIZATION_RELEASE_READINESS.md is satisfied.
 
+
+## Stage 2 — CI evidence (checked 2026-11-19)
+
+### PR #17
+- GitHub Actions: Notification route unit tests — PASS (run 44146543232).
+- Dependency security audit workflow — completed successfully (run 44146543270), but this workflow reports vulnerabilities rather than failing the job.
+- Vercel status — success.
+
+### PR #18
+- Combined dependency patch validation — PASS (run 44149787299): clean install, Vite production build, unit tests, and npm audit reporting.
+- PR export/route validation — PASS (run 44149787379): clean install, build, and tests.
+- Test suite result: 12 passed, 0 failed.
+- Vercel status — success.
+- **Security caveat: npm audit still reports 4 HIGH findings** on the PR #18 merge build (fdir, picomatch, tinyglobby, and vite). The audit workflow is informational and exits successfully; therefore green CI does not mean zero vulnerabilities. The audit output indicates remediation is available, but the exact upgrade must be tested and reviewed. PR #18 is not security-clear for release yet.
+
+### PR #21 / #22 / #24 / #25
+- Vercel statuses are successful for each head.
+- No GitHub Actions workflow runs were returned for those commits.
+- A green Vercel preview/build is not a substitute for role-based RLS tests, browser acceptance, responsive/theme QA, or database migration validation.
+
+## Stage 2 decision
+- Automated build/test evidence is positive for PRs #17 and #18.
+- PR #18 remains **blocked on dependency security remediation/review** due to 4 HIGH npm audit findings.
+- PR #21 and #22/#24 still require the functional/security and visual acceptance tests listed above.
+- No merges or production deployments performed.
