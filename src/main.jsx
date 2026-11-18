@@ -187,16 +187,24 @@ function App() {
     }
     setError('');
     setBusy(true);
-    const { data, error: loadError } = await supabase.from('student_attendance')
-      .select('id,student_id,attendance_date,check_in,check_out,attendance_status,remarks,students(full_name,student_code)')
-      .gte('attendance_date', fromDate)
-      .lte('attendance_date', toDate)
-      .order('attendance_date', { ascending: false }).limit(1000);
+    let query = supabase.from('student_attendance')
+      .select('id,student_id,attendance_date,check_in,check_out,attendance_status,remarks');
+    // Exact match for one day; range query for multiple days.
+    if (fromDate === toDate) query = query.eq('attendance_date', fromDate);
+    else {
+      if (fromDate) query = query.gte('attendance_date', fromDate);
+      if (toDate) query = query.lte('attendance_date', toDate);
+    }
+    const { data, error: loadError } = await query.order('attendance_date', { ascending: false }).limit(1000);
     setBusy(false);
-    if (loadError) setError(loadError.message);
-    else { setStudentAttendanceRows(data ?? []); setNotice(`Attendance records loaded for ${fromDate} to ${toDate}.`); }
+    if (loadError) {
+      setStudentAttendanceRows([]);
+      setError(`Attendance history load failed: ${loadError.message}`);
+    } else {
+      setStudentAttendanceRows(data ?? []);
+      setNotice(`Attendance history loaded: ${(data ?? []).length} record(s), ${fromDate} to ${toDate}.`);
+    }
   }
-
   async function loadAttendanceRoster(date = studentAttendanceForm.attendance_date) {
     if (!supabase || !session || !isAdmin || !date) return;
     setError('');
@@ -647,7 +655,7 @@ function App() {
             </tbody></table></div>
             <div className="student-attendance-roster-save"><button type="button" className="primary" disabled={busy} onClick={saveAttendanceRoster}>{busy?'Saving…':'Save daily attendance'}</button><span>{studentRows.filter(student=>attendanceRoster[student.id]?.status).length} of {studentRows.length} marked</span></div>
           </>}
-          <details className="student-attendance-history">
+          <details className="student-attendance-history" open>
             <summary className="student-attendance-record-toolbar"><strong>Attendance history &amp; filters</strong><span className="record-count">{studentAttendanceRows.length} records</span></summary>
             <div className="student-attendance-filter-panel">
               <div className="student-attendance-filters">
@@ -660,7 +668,7 @@ function App() {
               </div>
             </div>
             <div className="table-scroll student-attendance-table"><table><thead><tr><th>DATE</th><th>STUDENT CODE</th><th>STUDENT</th><th>STATUS</th><th>REMARKS</th></tr></thead><tbody>
-              {studentAttendanceRows.length===0 ? <tr><td className="empty" colSpan={5}>No attendance records found in this date range.</td></tr> : studentAttendanceRows.map(item=><tr key={item.id}><td>{item.attendance_date}</td><td>{item.students?.student_code||'—'}</td><td>{item.students?.full_name||'—'}</td><td><span className="student-attendance-status">{item.attendance_status.replace('_',' ')}</span></td><td>{item.remarks||'—'}</td></tr>)}
+              {studentAttendanceRows.length===0 ? <tr><td className="empty" colSpan={5}>No attendance records found in this date range.</td></tr> : studentAttendanceRows.map(item=><tr key={item.id}><td>{item.attendance_date}</td><td>{studentRows.find(student=>student.id===item.student_id)?.student_code||'—'}</td><td>{studentRows.find(student=>student.id===item.student_id)?.full_name||'—'}</td><td><span className="student-attendance-status">{item.attendance_status.replace('_',' ')}</span></td><td>{item.remarks||'—'}</td></tr>)}
             </tbody></table></div>
           </details>
         </section>
