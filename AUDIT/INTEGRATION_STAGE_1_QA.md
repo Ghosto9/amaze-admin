@@ -80,11 +80,18 @@ Status: IN PROGRESS — no release promotion.
 ### Stage 3 work opened
 - Branch: `audit/dependency-risk-classification`, created from PR #18 head.
 - Draft PR #27: https://github.com/Ghosto9/amaze-admin/pull/27
-- PR #27 adds a production-only hard gate (`npm audit --omit=dev --audit-level=high`), preserves a full audit report, and uploads generated `package-lock.json` as a short-lived artifact for review. It also adds branch/PR workflow triggers.
-- PR #27 is draft and unmerged. Vercel preview status is successful. GitHub Actions results and the lockfile artifact have not yet been retrieved through the available connector; do not count the production audit as passed until its actual run is inspected.
+- PR #27 adds a production-only hard gate (`npm audit --omit=dev --audit-level=high`), preserves a full audit report, uploads generated `package-lock.json` as a short-lived artifact, and adds explicit detection for the known picomatch advisory (warning if dev-only; failure if production). It also adds branch/PR workflow triggers.
+- PR #27 is draft and unmerged. The first run (44377082927) verified build, 12/12 tests, production audit 0, full npm audit 0, and lockfile artifact upload. The custom advisory detector was added in a later commit `d07b6ee3e8da4ef6500013ab1561d37e7dcbbb21`; its workflow result has not yet been confirmed. Vercel status for that latest commit is pending at last check.
 
 ### Stage 3 decision so far
 - No dependency has been downgraded or force-overridden.
 - No unresolved advisory is being labeled fixed.
 - PR #18 remains blocked until production audit evidence, lockfile review, and remediation/classification decisions are complete.
 - Integration branch construction has not started; dependency gates must be resolved first.
+
+
+### Latest Stage 3 status (after lockfile review)
+- Confirmed production dependency audit: **0 vulnerabilities** (CI run 44377082927).
+- Confirmed full npm audit on that generated lock: **0 reported**; however it misses the known picomatch GHSA/CVE, which remains documented as an unresolved dev-only advisory.
+- Lockfile artifact downloaded and inspected; it is not yet committed. The latest workflow commit adds a custom check for the advisory and awaits verifiable CI.
+- No merge, integration branch, or deployment.
