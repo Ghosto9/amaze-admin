@@ -475,11 +475,11 @@ function App() {
 
   function exportCsv() {
     const csv = [
-      ['Staff name', 'Clock in', 'Clock out', 'Total attendance hours'],
+      ['Staff name', 'Role', 'Clock in', 'Clock out', 'Total attendance hours'],
       ...rows.map((row) => {
         const end = row.clock_out ? new Date(row.clock_out) : now;
         const totalMs = Math.max(0, end.getTime() - new Date(row.clock_in).getTime());
-        return [row.staff_name, time(row.clock_in), time(row.clock_out), durationLabel(totalMs)];
+        return [row.staff_name, row.user_id === session.user.id ? (isAdmin ? 'Admin' : 'Staff') : 'Staff', time(row.clock_in), time(row.clock_out), durationLabel(totalMs)];
       }),
     ].map((line) => line.map(escapeCsv).join(',')).join('\r\n');
     const link = document.createElement('a');
@@ -490,13 +490,13 @@ function App() {
   }
 
   function exportXlsx() {
-    const headers = ['Staff name', 'Clock in', 'Clock out', 'Total attendance hours'];
+    const headers = ['Staff name', 'Role', 'Clock in', 'Clock out', 'Total attendance hours'];
     const data = [
       headers,
       ...rows.map((row) => {
         const end = row.clock_out ? new Date(row.clock_out) : now;
         const totalMs = Math.max(0, end.getTime() - new Date(row.clock_in).getTime());
-        return [row.staff_name || '', excelDateTime(row.clock_in), excelDateTime(row.clock_out), totalMs / 86400000];
+        return [row.staff_name || '', row.user_id === session.user.id ? (isAdmin ? 'Admin' : 'Staff') : 'Staff', excelDateTime(row.clock_in), excelDateTime(row.clock_out), totalMs / 86400000];
       }),
     ];
     const worksheet = XLSX.utils.aoa_to_sheet(data);
@@ -508,7 +508,7 @@ function App() {
       const hoursCell = worksheet[XLSX.utils.encode_cell({ r, c: 3 })];
       if (hoursCell && typeof hoursCell.v === 'number') hoursCell.z = '[h]:mm:ss';
     }
-    worksheet['!cols'] = [{ wch: 22 }, { wch: 24 }, { wch: 24 }, { wch: 24 }];
+    worksheet['!cols'] = [{ wch: 22 }, { wch: 12 }, { wch: 24 }, { wch: 24 }, { wch: 24 }];
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, 'Attendance');
     XLSX.writeFile(workbook, `attendance-${new Date().toISOString().slice(0, 10)}.xlsx`);
