@@ -221,7 +221,7 @@ function App() {
 
   useEffect(() => {
     if (isAdmin && (activeView === 'student-management' || activeView === 'student-attendance')) loadStudents();
-    if (isAdmin && activeView === 'student-attendance') loadStudentAttendance();
+    if (isAdmin && activeView === 'student-attendance') { loadStudentAttendance(); loadAttendanceRoster(); }
   }, [session, isAdmin, activeView]);
 
   async function loadLeaveRows() {
