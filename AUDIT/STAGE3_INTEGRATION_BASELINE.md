@@ -124,3 +124,8 @@ The PR #12 migration filenames/versions are not the live migration history ident
 - Live Accounts migration reconciliation: **PASS — history and policy/view state verified**.
 - Migration replay safety: **BLOCKED — PR #12 migrations are historical source only and must not be replayed against live production**.
 - PR #12 frontend selective extraction: **next task**, with the live security boundary preserved.
+
+
+### Selective frontend extraction tooling note
+- PR #12 changed-file list and unified diff were retrievable, but GitHub Contents fetch returned 404 when attempting to fetch the source files at the main/candidate refs during this session. This is a connector-access limitation observed on exact paths/refs, not proof that the files are absent from the repository.
+- Do not create an integration patch from partial excerpts. Resume source extraction once complete source content is available through GitHub fetch/raw access or a local repository checkout. Keep this as a tooling blocker only; the PR diff review remains available.
