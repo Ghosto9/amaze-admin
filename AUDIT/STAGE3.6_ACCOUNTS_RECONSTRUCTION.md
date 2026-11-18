@@ -36,13 +36,15 @@ Supabase project `yoqyqkdvufmymtohkrvt` schema was queried read-only. Relevant l
 - Source fetched and source integrity recorded: **PASS**.
 - Selective module extraction and shell wiring: **implemented**.
 - Live schema column verification: **PASS (read-only)**.
-- Build/test: **NOT RUN** — the candidate base has no `package-lock.json` or GitHub Actions build workflow available. The app must be validated by a Vercel preview/build or a restored reproducible lockfile/CI.
+- Vercel preview build: **PASS** — deployment `dpl_8TngYZweEPTqx4Giyt3h5HjUocUF` is `READY` for head commit `203838c401b43a765c319cacf9c02b2c58bc2642`. The preview URL returned HTTP 200. This confirms build/deployment output, not authenticated UI behavior.
+- GitHub Actions tests: **NOT AVAILABLE** on the candidate base (no build workflow found).
+- Dependency reproducibility: **PENDING** — no `package-lock.json` on the candidate base; the preview build succeeded without a committed lockfile.
 - Authenticated Admin/Accounts browser role matrix: **PENDING**.
 - Mobile/dark-theme visual QA: **PENDING**.
 
 ## Next gates
 1. Review the diff for syntax/logic and verify no sensitive columns are exposed in exports.
-2. Establish reproducible dependency install/lockfile and build validation.
-3. Draft PR and collect preview/build checks.
+2. Establish reproducible dependency install/lockfile and CI validation.
+3. Keep PR draft while authenticated UI role matrix and preview QA are completed.
 4. Authenticated Admin/Accounts role matrix, expense maker-checker, read-only bank/finance, and mobile/dark QA.
 5. No merge until all release gates pass.
