@@ -573,13 +573,8 @@ function App() {
             <label className="student-field-remarks">Remarks <span className="optional-label">Optional</span><input maxLength={500} value={studentAttendanceForm.remarks} onChange={e=>setStudentAttendanceForm({...studentAttendanceForm,remarks:e.target.value})} placeholder="Add a note, if needed" /></label>
             <div className="student-attendance-submit"><button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save attendance'}</button></div>
           </form>}
-          <div className="student-attendance-divider" />
-          <div className="student-attendance-section-head report-section-head">
-            <div>
-              <span className="section-kicker">RECORDS &amp; FILTERS</span>
-              <h2>Attendance register &amp; reports</h2>
-              <p>Review student attendance within a selected date range.</p>
-            </div>
+          <div className="student-attendance-record-toolbar">
+            <strong>Saved attendance records</strong>
             <span className="record-count">{studentAttendanceRows.length} records</span>
           </div>
           <div className="student-attendance-filter-panel">
