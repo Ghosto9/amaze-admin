@@ -210,7 +210,7 @@ function App() {
   }
 
   async function saveAttendanceRoster() {
-    if (!isAdmin || !studentRows.length) return;
+    if (!isAdmin || !studentRows.length || busy) return;
     const marked = studentRows.filter(student => attendanceRoster[student.id]?.status);
     if (!marked.length) { setError('Mark at least one student before saving.'); return; }
     setError(''); setNotice(''); setBusy(true);
@@ -221,11 +221,31 @@ function App() {
       remarks: attendanceRoster[student.id].remarks?.trim() || null,
       marked_by: session.user.id,
     }));
-    const { error: saveError } = await supabase.from('student_attendance')
-      .upsert(payload, { onConflict: 'student_id,attendance_date' });
-    setBusy(false);
-    if (saveError) { setError(saveError.message); return; }
-    setNotice(`Saved attendance for ${payload.length} student(s) on ${studentAttendanceForm.attendance_date}.`);
+    let timeoutId;
+    let savedRows = null;
+    let saveError = null;
+    try {
+      const saveRequest = supabase.from('student_attendance')
+        .upsert(payload, { onConflict: 'student_id,attendance_date' })
+        .select('id,student_id,attendance_date,attendance_status');
+      const timeoutRequest = new Promise((_, reject) => {
+        timeoutId = setTimeout(() => reject(new Error('Attendance save timed out after 20 seconds. Please refresh and check the records before retrying.')), 20000);
+      });
+      const result = await Promise.race([saveRequest, timeoutRequest]);
+      savedRows = result.data;
+      saveError = result.error;
+    } catch (error) {
+      saveError = { message: error?.message || 'Attendance could not be saved. Please try again.' };
+    } finally {
+      clearTimeout(timeoutId);
+      setBusy(false);
+    }
+    if (saveError) { setError(`Attendance save failed: ${saveError.message}`); return; }
+    if ((savedRows ?? []).length !== payload.length) {
+      setError(`Save response verification failed: expected ${payload.length} record(s), received ${(savedRows ?? []).length}. Refresh attendance history to confirm before retrying.`);
+      return;
+    }
+    setNotice(`Verified and saved attendance for ${savedRows.length} student(s) on ${studentAttendanceForm.attendance_date}.`);
     await loadAttendanceRoster(studentAttendanceForm.attendance_date);
     await loadStudentAttendance(attendanceFromDate, attendanceToDate);
   }
