@@ -109,9 +109,6 @@ function App() {
   const [attendanceFromDate, setAttendanceFromDate] = useState(() => { const date = new Date(); date.setDate(1); return date.toISOString().slice(0, 10); });
   const [attendanceToDate, setAttendanceToDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [studentForm, setStudentForm] = useState({ student_code: '', full_name: '', phone: '', email: '' });
-  const [studentAttendanceForm, setStudentAttendanceForm] = useState({ student_id: '', attendance_date: new Date().toISOString().slice(0, 10), attendance_status: 'present', remarks: '' });
-  const [attendanceRoster, setAttendanceRoster] = useState({});
-  const [latestAttendanceByStudent, setLatestAttendanceByStudent] = useState({});
   const [showPasswordPanel, setShowPasswordPanel] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
@@ -206,70 +203,13 @@ function App() {
       setNotice(`Attendance history loaded: ${(data ?? []).length} record(s), ${fromDate} to ${toDate}.`);
     }
   }
-  async function loadAttendanceRoster(date = studentAttendanceForm.attendance_date) {
-    if (!supabase || !session || !isAdmin || !date) return;
-    setError('');
-    const [{ data, error: loadError }, { data: history, error: historyError }] = await Promise.all([
-      supabase.from('student_attendance').select('student_id,attendance_status').eq('attendance_date', date),
-      supabase.from('student_attendance').select('student_id,attendance_date,attendance_status').order('attendance_date', { ascending: false }).limit(1000),
-    ]);
-    if (loadError) { setError(loadError.message); return; }
-    if (historyError) { setError(historyError.message); }
-    const next = {};
-    (data ?? []).forEach(row => { next[row.student_id] = { status: row.attendance_status }; });
-    const latest = {};
-    (history ?? []).forEach(row => { if (!latest[row.student_id]) latest[row.student_id] = row; });
-    setAttendanceRoster(next);
-    setLatestAttendanceByStudent(latest);
-  }
-
-  async function saveAttendanceRoster() {
-    if (!isAdmin || !studentRows.length || busy) return;
-    const marked = studentRows.filter(student => attendanceRoster[student.id]?.status);
-    if (!marked.length) { setError('Mark at least one student before saving.'); return; }
-    setError(''); setNotice(''); setBusy(true);
-    const payload = marked.map(student => ({
-      student_id: student.id,
-      attendance_date: studentAttendanceForm.attendance_date,
-      attendance_status: attendanceRoster[student.id].status,
-      marked_by: session.user.id,
-    }));
-    let timeoutId;
-    let savedRows = null;
-    let saveError = null;
-    try {
-      const saveRequest = supabase.from('student_attendance')
-        .upsert(payload, { onConflict: 'student_id,attendance_date' })
-        .select('id,student_id,attendance_date,attendance_status');
-      const timeoutRequest = new Promise((_, reject) => {
-        timeoutId = setTimeout(() => reject(new Error('Attendance save timed out after 20 seconds. Please refresh and check the records before retrying.')), 20000);
-      });
-      const result = await Promise.race([saveRequest, timeoutRequest]);
-      savedRows = result.data;
-      saveError = result.error;
-    } catch (error) {
-      saveError = { message: error?.message || 'Attendance could not be saved. Please try again.' };
-    } finally {
-      clearTimeout(timeoutId);
-      setBusy(false);
-    }
-    if (saveError) { setError(`Attendance save failed: ${saveError.message}`); return; }
-    if ((savedRows ?? []).length !== payload.length) {
-      setError(`Save response verification failed: expected ${payload.length} record(s), received ${(savedRows ?? []).length}. Refresh attendance history to confirm before retrying.`);
-      return;
-    }
-    setNotice(`Verified and saved attendance for ${savedRows.length} student(s) on ${studentAttendanceForm.attendance_date}.`);
-    await loadAttendanceRoster(studentAttendanceForm.attendance_date);
-    await loadStudentAttendance(attendanceFromDate, attendanceToDate);
-  }
-
   useEffect(() => {
     if (isAdmin && activeView === 'staff') loadStaffUsers();
   }, [session, isAdmin, activeView]);
 
   useEffect(() => {
     if (isAdmin && (activeView === 'student-management' || activeView === 'student-attendance')) loadStudents();
-    if (isAdmin && activeView === 'student-attendance') { loadStudentAttendance(); loadAttendanceRoster(); }
+    if (isAdmin && activeView === 'student-attendance') loadStudentAttendance();
   }, [session, isAdmin, activeView]);
 
   async function loadLeaveRows() {
@@ -616,7 +556,7 @@ function App() {
           <button type="button" className="admin-dashboard-card" onClick={() => navigateTo('staff')}><span className="dashboard-card-icon"><UsersRound size={22} /></span><span className="dashboard-card-title">Staff Management</span><span className="dashboard-card-description">Add staff accounts and manage staff access.</span><span className="dashboard-card-link">Open Staff Management →</span></button>
           <button type="button" className="admin-dashboard-card" onClick={() => navigateTo('attendance')}><span className="dashboard-card-icon"><CalendarCheck size={22} /></span><span className="dashboard-card-title">Staff Attendance</span><span className="dashboard-card-description">Monitor staff clock-ins, clock-outs, working hours and leave.</span><span className="dashboard-card-link">Open Staff Attendance →</span></button>
           <button type="button" className="admin-dashboard-card" onClick={() => navigateTo('student-management')}><span className="dashboard-card-icon"><GraduationCap size={22} /></span><span className="dashboard-card-title">Student Management</span><span className="dashboard-card-description">Register students and manage student profiles.</span><span className="dashboard-card-link">Open Student Management →</span></button>
-          <button type="button" className="admin-dashboard-card" onClick={() => navigateTo('student-attendance')}><span className="dashboard-card-icon"><CalendarDays size={22} /></span><span className="dashboard-card-title">Student Attendance</span><span className="admin-dashboard-card-description">Mark and review student attendance records.</span><span className="dashboard-card-link">Open Student Attendance →</span></button>
+          <button type="button" className="admin-dashboard-card" onClick={() => navigateTo('student-attendance')}><span className="dashboard-card-icon"><CalendarDays size={22} /></span><span className="dashboard-card-title">Student Attendance</span><span className="admin-dashboard-card-description">View attendance records, history and totals.</span><span className="dashboard-card-link">Open Student Attendance →</span></button>
           <button type="button" className="admin-dashboard-card" onClick={() => navigateTo('admission')}><span className="dashboard-card-icon"><GraduationCap size={22} /></span><span className="dashboard-card-title">Course and Admission Management</span><span className="dashboard-card-description">Manage courses, student admissions and admission history.</span><span className="dashboard-card-link">Open Courses and Admissions →</span></button>
           <button type="button" className="admin-dashboard-card" onClick={() => navigateTo('admission')}><span className="dashboard-card-icon"><Wallet size={22} /></span><span className="dashboard-card-title">Fees, Payments and Reports</span><span className="dashboard-card-description">Review fee schedules, receipts, allocations and available exports.</span><span className="dashboard-card-link">Open Fees and Payments →</span></button>
         </div>
@@ -639,27 +579,17 @@ function App() {
           </tbody></table></div>
         </section>
       </> : isAdmin && activeView === 'student-attendance' ? <>
-        <div className="page-heading"><div><p className="eyebrow">ADMIN CONTROL CENTRE</p><h1>Student Attendance</h1><p className="subhead">Mark daily attendance and review the saved register.</p></div><button className="secondary" onClick={() => navigateTo('admin')}>Back to Admin Dashboard</button></div>
+        <div className="page-heading"><div><p className="eyebrow">ADMIN CONTROL CENTRE</p><h1>Student Attendance</h1><p className="subhead">View saved attendance records and attendance totals.</p></div><button className="secondary" onClick={() => navigateTo('admin')}>Back to Admin Dashboard</button></div>
         {error && <p className="message error">{error}</p>}{notice && <p className="message success">{notice}</p>}
         <section className="table-card dashboard-role-panel student-attendance-workspace">
           <div className="student-attendance-section-head">
             <div>
-              <span className="section-kicker">DAILY REGISTER</span>
-              <h2>Mark attendance</h2>
-              <p>Record one attendance status per student, per date.</p>
+              <span className="section-kicker">ATTENDANCE RECORDS</span>
+              <h2>Attendance history</h2>
+              <p>Read-only records from the attendance database.</p>
             </div>
-            <span className="record-count">{studentRows.length} students</span>
+            <button type="button" className="secondary" disabled={busy} onClick={()=>loadStudentAttendance(attendanceFromDate,attendanceToDate)}>{busy?'Loading…':'Refresh records'}</button>
           </div>
-          <div className="student-attendance-roster-toolbar">
-            <label>Attendance date<input type="date" value={studentAttendanceForm.attendance_date} onChange={async e=>{const date=e.target.value;setStudentAttendanceForm({...studentAttendanceForm,attendance_date:date});setAttendanceFromDate(date);setAttendanceToDate(date);await loadAttendanceRoster(date);await loadStudentAttendance(date,date);}} /></label>
-            <div className="student-attendance-roster-actions"><button type="button" className="secondary" onClick={()=>setAttendanceRoster(Object.fromEntries(studentRows.map(student=>[student.id,{status:'present'}])))}>Mark all present</button><button type="button" className="secondary" onClick={()=>loadAttendanceRoster(studentAttendanceForm.attendance_date)}>Load saved for date</button></div>
-          </div>
-          {studentRows.length===0 ? <div className="student-attendance-empty">Add students in Student Management before marking attendance.</div> : <>
-            <div className="table-scroll student-attendance-roster"><table><thead><tr><th>STUDENT</th><th>STATUS</th></tr></thead><tbody>
-              {studentRows.map(student=><tr key={student.id}><td><strong>{student.full_name}</strong><div className="attendance-student-code">{student.student_code||'—'}</div>{!attendanceRoster[student.id]?.status && latestAttendanceByStudent[student.id] && <div className="attendance-last-record">Last recorded: {latestAttendanceByStudent[student.id].attendance_date} · {latestAttendanceByStudent[student.id].attendance_status.replace('_',' ')}</div>}</td><td><select aria-label={`Attendance for ${student.full_name}`} value={attendanceRoster[student.id]?.status||''} onChange={e=>setAttendanceRoster({...attendanceRoster,[student.id]:{status:e.target.value}})}><option value="">—</option><option value="present">P · Present</option><option value="absent">A · Absent</option><option value="late">Late</option><option value="half_day">Half-day</option><option value="leave">Leave</option></select></td></tr>)}
-            </tbody></table></div>
-            <div className="student-attendance-roster-save"><button type="button" className="primary" disabled={busy} onClick={saveAttendanceRoster}>{busy?'Saving…':'Save daily attendance'}</button><span>{studentRows.filter(student=>attendanceRoster[student.id]?.status).length} of {studentRows.length} marked</span></div>
-          </>}
           <details className="student-attendance-history" open>
             <summary className="student-attendance-record-toolbar"><strong>Attendance history &amp; filters</strong><span className="record-count">{studentAttendanceRows.length} records</span></summary>
             <div className="student-attendance-filter-panel">
