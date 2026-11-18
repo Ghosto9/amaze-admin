@@ -111,6 +111,7 @@ function App() {
   const [studentForm, setStudentForm] = useState({ student_code: '', full_name: '', phone: '', email: '' });
   const [studentAttendanceForm, setStudentAttendanceForm] = useState({ student_id: '', attendance_date: new Date().toISOString().slice(0, 10), attendance_status: 'present', remarks: '' });
   const [attendanceRoster, setAttendanceRoster] = useState({});
+  const [latestAttendanceByStudent, setLatestAttendanceByStudent] = useState({});
   const [showPasswordPanel, setShowPasswordPanel] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
@@ -208,13 +209,18 @@ function App() {
   async function loadAttendanceRoster(date = studentAttendanceForm.attendance_date) {
     if (!supabase || !session || !isAdmin || !date) return;
     setError('');
-    const { data, error: loadError } = await supabase.from('student_attendance')
-      .select('student_id,attendance_status,remarks')
-      .eq('attendance_date', date);
+    const [{ data, error: loadError }, { data: history, error: historyError }] = await Promise.all([
+      supabase.from('student_attendance').select('student_id,attendance_status').eq('attendance_date', date),
+      supabase.from('student_attendance').select('student_id,attendance_date,attendance_status').order('attendance_date', { ascending: false }).limit(1000),
+    ]);
     if (loadError) { setError(loadError.message); return; }
+    if (historyError) { setError(historyError.message); }
     const next = {};
-    (data ?? []).forEach(row => { next[row.student_id] = { status: row.attendance_status, remarks: row.remarks || '' }; });
+    (data ?? []).forEach(row => { next[row.student_id] = { status: row.attendance_status }; });
+    const latest = {};
+    (history ?? []).forEach(row => { if (!latest[row.student_id]) latest[row.student_id] = row; });
     setAttendanceRoster(next);
+    setLatestAttendanceByStudent(latest);
   }
 
   async function saveAttendanceRoster() {
@@ -226,7 +232,6 @@ function App() {
       student_id: student.id,
       attendance_date: studentAttendanceForm.attendance_date,
       attendance_status: attendanceRoster[student.id].status,
-      remarks: attendanceRoster[student.id].remarks?.trim() || null,
       marked_by: session.user.id,
     }));
     let timeoutId;
@@ -647,11 +652,11 @@ function App() {
           </div>
           <div className="student-attendance-roster-toolbar">
             <label>Attendance date<input type="date" value={studentAttendanceForm.attendance_date} onChange={async e=>{const date=e.target.value;setStudentAttendanceForm({...studentAttendanceForm,attendance_date:date});setAttendanceFromDate(date);setAttendanceToDate(date);await loadAttendanceRoster(date);await loadStudentAttendance(date,date);}} /></label>
-            <div className="student-attendance-roster-actions"><button type="button" className="secondary" onClick={()=>setAttendanceRoster(Object.fromEntries(studentRows.map(student=>[student.id,{status:'present',remarks:attendanceRoster[student.id]?.remarks||''}])))}>Mark all present</button><button type="button" className="secondary" onClick={()=>loadAttendanceRoster(studentAttendanceForm.attendance_date)}>Load saved for date</button></div>
+            <div className="student-attendance-roster-actions"><button type="button" className="secondary" onClick={()=>setAttendanceRoster(Object.fromEntries(studentRows.map(student=>[student.id,{status:'present'}])))}>Mark all present</button><button type="button" className="secondary" onClick={()=>loadAttendanceRoster(studentAttendanceForm.attendance_date)}>Load saved for date</button></div>
           </div>
           {studentRows.length===0 ? <div className="student-attendance-empty">Add students in Student Management before marking attendance.</div> : <>
-            <div className="table-scroll student-attendance-roster"><table><thead><tr><th>STUDENT CODE</th><th>STUDENT</th><th>STATUS</th><th>REMARKS</th></tr></thead><tbody>
-              {studentRows.map(student=><tr key={student.id}><td>{student.student_code||'—'}</td><td>{student.full_name}</td><td><select value={attendanceRoster[student.id]?.status||''} onChange={e=>setAttendanceRoster({...attendanceRoster,[student.id]:{status:e.target.value,remarks:attendanceRoster[student.id]?.remarks||''}})}><option value="">Not marked</option>{['present','absent','late','half_day','leave'].map(status=><option key={status} value={status}>{status.replace('_',' ')}</option>)}</select></td><td><input maxLength={500} value={attendanceRoster[student.id]?.remarks||''} onChange={e=>setAttendanceRoster({...attendanceRoster,[student.id]:{status:attendanceRoster[student.id]?.status||'',remarks:e.target.value}})} placeholder="Optional" /></td></tr>)}
+            <div className="table-scroll student-attendance-roster"><table><thead><tr><th>STUDENT</th><th>STATUS</th></tr></thead><tbody>
+              {studentRows.map(student=><tr key={student.id}><td><strong>{student.full_name}</strong><div className="attendance-student-code">{student.student_code||'—'}</div>{!attendanceRoster[student.id]?.status && latestAttendanceByStudent[student.id] && <div className="attendance-last-record">Last recorded: {latestAttendanceByStudent[student.id].attendance_date} · {latestAttendanceByStudent[student.id].attendance_status.replace('_',' ')}</div>}</td><td><select aria-label={`Attendance for ${student.full_name}`} value={attendanceRoster[student.id]?.status||''} onChange={e=>setAttendanceRoster({...attendanceRoster,[student.id]:{status:e.target.value}})}><option value="">—</option><option value="present">P · Present</option><option value="absent">A · Absent</option><option value="late">Late</option><option value="half_day">Half-day</option><option value="leave">Leave</option></select></td></tr>)}
             </tbody></table></div>
             <div className="student-attendance-roster-save"><button type="button" className="primary" disabled={busy} onClick={saveAttendanceRoster}>{busy?'Saving…':'Save daily attendance'}</button><span>{studentRows.filter(student=>attendanceRoster[student.id]?.status).length} of {studentRows.length} marked</span></div>
           </>}
