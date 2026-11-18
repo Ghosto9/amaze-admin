@@ -87,3 +87,40 @@ All six source branches compare as diverged from the clean candidate and share t
 - Safe wholesale merge/cherry-pick path: **not established**.
 - Feature integration: **not yet started**; this stage remains an audit/reconstruction preparation checkpoint until code-level selective patches can be validated.
 - No merges to main, no deployment, no Supabase changes, and no production migration replay.
+
+
+## Stage 3.5 — PR #12 Accounts security/migration reconciliation (2026-11-19)
+
+### Live database inspection (read-only)
+Supabase project `yoqyqkdvufmymtohkrvt` was inspected using read-only catalog queries. The Accounts ledger and financial read-access migrations are already present in migration history under live version timestamps:
+- `20261116184307_add_accounts_expense_and_bank_registers`
+- `20261117112125_accounts_role_financial_read_access`
+- `20261117112152_restrict_accounts_student_reference_view_to_select`
+- `20261118184119_accounts_student_reference_security_invoker`
+- `20261118184138_accounts_student_reference_rls_no_recursion`
+
+The PR #12 migration filenames/versions are not the live migration history identifiers, and PR #12's student-reference view definition is an older implementation. **Do not replay PR #12's migrations on production.** Integrate only schema/migration source reconciliation after confirming migration content against the actual live history and current schema.
+
+### Live view hardening confirmed
+- `public.v_accounts_student_reference` options: `security_barrier=true`, `security_invoker=true`.
+- `public.v_fee_due_balances` option: `security_invoker=true`.
+- The student table's Accounts select policy uses `private.accounts_can_view_student(id)`, rather than the older direct view-only role policy.
+- The hardened student-reference view currently returns only `id`, `student_code`, `full_name`, and includes trusted `app_metadata.role` allowlisting plus an admitted-student existence check.
+
+### Current policy inventory confirmed
+- Expenses: Admin and Accounts SELECT; both roles INSERT only own pending/submitted expenses; Admin UPDATE policy; constraint/policy prevents self-approval.
+- Bank statement entries: Admin SELECT/INSERT/UPDATE; Accounts SELECT only.
+- Admissions/payments/fee dues/payment allocations/receipt corrections/courses: Accounts SELECT policies are present; Admin policies remain present; student-specific read policies also remain.
+- Students: Admin SELECT/INSERT/UPDATE, student-self SELECT, and Accounts restricted helper-based SELECT policy.
+
+### PR #12 source review disposition
+- Expense/bank ledger migration: **already represented in live migration history**; do not replay.
+- Financial read-access migration: **already represented in live migration history**; do not replay.
+- PR #12's older student-reference view creation is **superseded by subsequent live hardening migrations**; preserve the current security-invoker/barrier/helper implementation.
+- Accounts frontend code remains a selective integration candidate, but must be aligned with the live schema and current main before patching.
+- No database writes were performed during this review.
+
+### Stage 3.5 decision
+- Live Accounts migration reconciliation: **PASS — history and policy/view state verified**.
+- Migration replay safety: **BLOCKED — PR #12 migrations are historical source only and must not be replayed against live production**.
+- PR #12 frontend selective extraction: **next task**, with the live security boundary preserved.
