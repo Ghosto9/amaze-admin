@@ -129,3 +129,41 @@ The PR #12 migration filenames/versions are not the live migration history ident
 ### Selective frontend extraction tooling note
 - PR #12 changed-file list and unified diff were retrievable, but GitHub Contents fetch returned 404 when attempting to fetch the source files at the main/candidate refs during this session. This is a connector-access limitation observed on exact paths/refs, not proof that the files are absent from the repository.
 - Do not create an integration patch from partial excerpts. Resume source extraction once complete source content is available through GitHub fetch/raw access or a local repository checkout. Keep this as a tooling blocker only; the PR diff review remains available.
+
+
+## Stage 3.6 — Accounts frontend selective reconstruction review (2026-11-19)
+
+### Source patch evidence reviewed
+PR #12 file patches were retrieved for `src/AccountsModule.jsx`, `src/AdmissionModule.jsx`, and `src/main.jsx`. Complete base/head file contents could not be retrieved via the connected GitHub contents/raw fetch actions (404), so no code patch was written. This is an access limitation, not a code-level validation.
+
+### Selective frontend changes identified from the patch
+- Accounts role tab default: `collections`; Admin default: `overview`.
+- Role-aware read loading; Accounts uses a narrow `v_accounts_student_reference` query for student id/code/name and does not select sensitive student fields.
+- Paginated query helper to fetch ledger rows in 1000-row ranges, with stable ordering.
+- Collections/outstanding reports map student details through the restricted student-reference dataset.
+- Accounts UI tabs: collections, outstanding, expenses, profit/loss, bank reconciliation, reports.
+- Accounts can submit expenses; Admin approves/posts and writes bank statement entries. Database RLS remains the actual control.
+- Export includes collections, outstanding, allocations, receipt corrections, P&L and bank reconciliation.
+- Admission/main patches only normalize blank phone to NULL and adjust attendance active-row boolean handling; these are unrelated to Accounts UI and should be separated from the reconstruction unless independently justified.
+
+### Patch-level risk found
+PR #12 removes expense insert readback verification. The earlier code checked that the server returned a persisted pending/submitted expense created by the current user and then re-read it through the same authenticated client before displaying success. The patch replaces this with a plain insert and immediate success notice on no insert error. **Do not accept this regression.** Reconstruct the insert with persisted-row verification, and if verification fails after insert, clearly state the row may have been created and advise refresh rather than retry.
+
+### Security and functional acceptance criteria for the reconstructed Accounts module
+1. Queries use existing live policies and the hardened `v_accounts_student_reference` only for student code/name. Never query `students` directly as Accounts.
+2. Do not change/recreate any live RLS policy, helper function, view, or migration in frontend reconstruction.
+3. Accounts read-only on payments, fee dues, allocations, corrections, bank statement; no privileged RPCs for write access.
+4. Accounts expense submit: only own pending/submitted row; returned row must be verified before success; no approval/posting controls.
+5. Admin maker-checker: cannot approve own expense; only eligible submitted/pending items can be reviewed; posting remains Admin-only.
+6. Bank statement entry writes only Admin; Accounts sees read-only rows.
+7. Paginated fetch has deterministic ordering and handles errors without silently presenting partial datasets as complete.
+8. Export labels/data match live fields; no sensitive student columns included.
+9. Preserve current Admin/Admission/Attendance UI and do not include unrelated phone/attendance changes in this selective Accounts patch.
+10. Verify dark theme/mobile layout and role matrix after source access is restored.
+
+### Stage 3.6 disposition
+- PR #12 frontend diff review: **PASS — scope identified**.
+- Full-source reconstruction: **BLOCKED by GitHub contents/raw fetch 404 in current connector session**.
+- Expense insert verification regression: **REJECTED for reconstruction**.
+- Code changes: **none**; no partial patch authored, no merge, no deployment, no Supabase write.
+- Next required input: complete current source files accessible through a local clone/zip or restored GitHub file fetch. Then patch AccountsModule selectively on `integration/stage3.4-dependency-reconstruction` and validate.
