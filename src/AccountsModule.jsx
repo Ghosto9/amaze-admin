@@ -24,7 +24,7 @@ export default function AccountsModule({ supabase, session, onBack, onBackLabel 
   const [expenseSchemaReady, setExpenseSchemaReady] = useState(false);
   const [reviewNote, setReviewNote] = useState('');
   const [bankRows, setBankRows] = useState([]);
-  const [expenseForm, setExpenseForm] = useState({ expense_date: today(), party: '', purpose: '', category: 'Office', amount: '', mode: 'cash', invoice_ref: '', approval_status: 'pending', bank_upi_ref: '', gst_applicable: false, document_status: 'pending', status: 'draft', remarks: '' });
+  const [expenseForm, setExpenseForm] = useState({ expense_date: today(), party: '', purpose: '', category: 'Office Supplies', amount: '', mode: 'cash', invoice_ref: '', approval_status: 'pending', bank_upi_ref: '', gst_applicable: false, document_status: 'pending', status: 'draft', remarks: '' });
   const [bankForm, setBankForm] = useState({ transaction_date: today(), description: '', amount: '', direction: 'debit', payment_mode: 'bank_transfer', transaction_reference: '' });
 
   const refresh = useCallback(async () => {
