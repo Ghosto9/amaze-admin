@@ -65,3 +65,26 @@ Status: IN PROGRESS — no release promotion.
 - PR #18 remains **blocked on dependency security remediation/review** due to 4 HIGH npm audit findings.
 - PR #21 and #22/#24 still require the functional/security and visual acceptance tests listed above.
 - No merges or production deployments performed.
+
+
+## Stage 3 — Dependency remediation and integration construction (started 2026-11-19)
+
+### Dependency audit evidence
+- Re-fetched PR #18 metadata, patch, and GitHub Actions job logs.
+- PR #18 head: `2e088619c49c08f156eb3e8ab85589afeb8a19f8`; merge-build SHA: `02034e5310945958b337b47fd733c79a8d12a93b`.
+- Build PASS; tests PASS: 12/12; full npm audit reports 4 HIGH findings: `fdir`, `picomatch`, `tinyglobby`, and `vite`.
+- The audit log identifies `picomatch` GHSA-fc5q-39xc-vjpf, with the affected range reported as <=4.0.7. npm's suggested remediation in this run is a Vite downgrade to 6.2.7 (semver-major flag), which is not accepted blindly because PR #18 pins Vite 6.4.6 and Vite's upstream advisory lists 6.4.6 as patched for the separate Vite RCE advisory.
+- The findings appear associated with the development/build toolchain, but this is not yet independently verified by an `npm audit --omit=dev` run. The production-only audit is therefore still pending.
+- CI currently runs `npm install` without committing a lockfile. This makes dependency resolution non-reproducible; Stage 3 is collecting the generated lockfile for review.
+
+### Stage 3 work opened
+- Branch: `audit/dependency-risk-classification`, created from PR #18 head.
+- Draft PR #27: https://github.com/Ghosto9/amaze-admin/pull/27
+- PR #27 adds a production-only hard gate (`npm audit --omit=dev --audit-level=high`), preserves a full audit report, and uploads generated `package-lock.json` as a short-lived artifact for review. It also adds branch/PR workflow triggers.
+- PR #27 is draft and unmerged. Vercel preview status is successful. GitHub Actions results and the lockfile artifact have not yet been retrieved through the available connector; do not count the production audit as passed until its actual run is inspected.
+
+### Stage 3 decision so far
+- No dependency has been downgraded or force-overridden.
+- No unresolved advisory is being labeled fixed.
+- PR #18 remains blocked until production audit evidence, lockfile review, and remediation/classification decisions are complete.
+- Integration branch construction has not started; dependency gates must be resolved first.
