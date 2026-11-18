@@ -518,7 +518,7 @@ function App() {
     </form>
   </section></main>;
 
-  if (isAccounts) return <main className="app-shell"><AppHeader supabase={supabase} session={session} role="accounts" activeView="accounts" onNavigate={navigateSharedHeader} onSignOut={signOut} onChangePassword={() => { setError(''); setNotice(''); setShowPasswordPanel(true); }} onRefresh={() => window.location.reload()} /><AccountsModule supabase={supabase} session={session} onBack={signOut} onBackLabel="Sign out" onNotificationNavigate={handleNotificationNavigate} sharedHeader /></main>;
+  if (isAccounts) return <main className="app-shell"><AppHeader supabase={supabase} session={session} role="accounts" activeView="accounts" onNavigate={navigateSharedHeader} onSignOut={signOut} onChangePassword={() => { setError(''); setNotice(''); setShowPasswordPanel(true); }} onRefresh={() => window.location.reload()} /><AccountsModule supabase={supabase} session={session} onBack={signOut} onBackLabel="Sign out" initialTab={accountsInitialTab} onNotificationNavigate={handleNotificationNavigate} sharedHeader /></main>;
   if (!isAdmin && !isStaff && !isStudent) return <main className="admission-page"><AmazeBrand compact /><h1>Access unavailable</h1><p>Your account does not have an enabled application role. Contact the administrator.</p><button className="admission-quiet" onClick={signOut}>Sign out</button></main>;
   if (isStudent) return <AdmissionModule supabase={supabase} session={session} onSignOut={signOut} />;
 

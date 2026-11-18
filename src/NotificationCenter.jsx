@@ -59,11 +59,11 @@ export default function NotificationCenter({ supabase, currentUserId, onNavigate
   }
 
   async function openItem(item) {
-    const saved = await markRead(item);
-    if (!saved) return;
-    if (item.action_url && onNavigate) onNavigate(item.action_url);
+    // Navigate immediately even if marking the notification read fails.
     setOpen(false);
     setToast(null);
+    if (item.action_url && onNavigate) onNavigate(item.action_url);
+    await markRead(item);
   }
 
   async function markAllRead() {
