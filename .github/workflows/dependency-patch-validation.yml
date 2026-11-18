@@ -4,9 +4,12 @@ on:
   push:
     branches:
       - security/update-vite-6.4.6
+      - audit/dependency-risk-classification
   pull_request:
     branches:
       - test/notification-route-coverage
+      - security/update-vite-6.4.6
+      - audit/dependency-risk-classification
 
 permissions:
   contents: read
@@ -23,18 +26,20 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Generate temporary dependency lock
-        run: npm install --no-audit --no-fund
+      - name: Install exact lockfile dependencies
+        run: npm ci --no-audit --no-fund
       - name: Build application
         run: npm run build
       - name: Run unit tests
         run: npm test
-      - name: Report remaining npm audit findings
+      - name: Enforce production dependency audit
+        run: npm audit --omit=dev --audit-level=high
+      - name: Report complete dependency audit
         run: |
           npm audit --json > npm-audit.json || true
           node --input-type=commonjs -e "
             const report = require('./npm-audit.json');
-            console.log('Vulnerability totals:', JSON.stringify(report.metadata?.vulnerabilities ?? {}));
+            console.log('FULL dependency audit totals:', JSON.stringify(report.metadata?.vulnerabilities ?? {}));
             for (const [name, item] of Object.entries(report.vulnerabilities ?? {})) {
               console.log(JSON.stringify({
                 package: name,
@@ -46,3 +51,33 @@ jobs:
               }, null, 2));
             }
           "
+      - name: Check known picomatch advisory outside npm audit results
+        run: |
+          node --input-type=commonjs <<'NODE'
+          const lock = require('./package-lock.json');
+          const p = lock.packages?.['node_modules/picomatch'];
+          if (!p) {
+            console.log('picomatch is absent from this lockfile');
+            process.exit(0);
+          }
+          const [major, minor, patch] = p.version.split('.').map(Number);
+          const affected = major < 4 || (major === 4 && minor === 0 && patch <= 7);
+          if (affected) {
+            if (p.dev === true) {
+              console.log('::warning title=Known development-only advisory::picomatch ' + p.version + ' is affected by GHSA-fc5q-39xc-vjpf / CVE-2026-112366; no patched release is listed. It is marked dev-only in the lockfile.');
+            } else {
+              console.log('::error title=Known production advisory::picomatch ' + p.version + ' is affected by GHSA-fc5q-39xc-vjpf / CVE-2026-112366 and is not dev-only.');
+              process.exit(1);
+            }
+          } else {
+            console.log('picomatch ' + p.version + ' is outside the currently listed affected range');
+          }
+          NODE
+      - name: Upload generated lockfile for review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-lock-review
+          path: package-lock.json
+          if-no-files-found: warn
+          retention-days: 7
