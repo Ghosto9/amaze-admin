@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Bell, CheckCheck, X, Wallet, GraduationCap, Banknote, CalendarCheck, Users, Info } from 'lucide-react';
 import './notification-center.css';
 
@@ -14,6 +14,20 @@ export default function NotificationCenter({ supabase, currentUserId, onNavigate
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [toast, setToast] = useState(null);
+  const bellRef = useRef(null);
+  const [mobilePanelStyle, setMobilePanelStyle] = useState(null);
+
+  const getMobilePopoverStyle = () => {
+    if (typeof window === 'undefined' || window.innerWidth > 600 || !bellRef.current) return undefined;
+    const rect = bellRef.current.getBoundingClientRect();
+    return {
+      position: 'fixed',
+      top: `${Math.max(8, rect.bottom + 8)}px`,
+      right: `${Math.max(12, window.innerWidth - rect.right)}px`,
+      width: `min(430px, calc(100vw - 24px))`,
+      maxWidth: `calc(100vw - 24px)`,
+    };
+  };
   const unread = useMemo(() => items.filter(item => !item.read_at).length, [items]);
   const visibleItems = useMemo(() => items.filter(item => filter === 'all' || (filter === 'unread' ? !item.read_at : item.priority === 'critical' || item.priority === 'action_required')), [items, filter]);
 
@@ -74,15 +88,15 @@ export default function NotificationCenter({ supabase, currentUserId, onNavigate
   }
 
   return <div className="notification-center">
-    <button type="button" className="notification-center-bell" onClick={() => { setOpen(value => !value); setToast(null); }} aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'} aria-expanded={open} title="Notifications">
+    <button ref={bellRef} type="button" className="notification-center-bell" onClick={() => { setOpen(value => { const next = !value; if (next) setMobilePanelStyle(getMobilePopoverStyle()); else setMobilePanelStyle(null); return next; }); setToast(null); }} aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'} aria-expanded={open} title="Notifications">
       <Bell size={19} />{unread > 0 && <span className="notification-center-count">{unread > 99 ? '99+' : unread}</span>}
     </button>
-    {toast && !open && <div className="notification-center-toast" role="status">
+    {toast && !open && <div className="notification-center-toast" role="status" style={getMobilePopoverStyle()}>
       <span className="notification-toast-dot" />
       <span><strong>{toast.title}</strong><small>{toast.message}</small></span>
       <button type="button" onClick={() => setToast(null)} aria-label="Dismiss notification"><X size={15} /></button>
     </div>}
-    {open && <section className="notification-center-panel" aria-label="Notification centre">
+    {open && <section className="notification-center-panel" aria-label="Notification centre" style={mobilePanelStyle || undefined}>
       <header className="notification-center-heading">
         <div><strong>Notification Centre</strong><small>{unread} unread · {items.length} recent</small></div>
         <div className="notification-center-heading-actions">
