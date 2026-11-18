@@ -200,7 +200,7 @@ function App() {
       setError(`Attendance history load failed: ${loadError.message}`);
     } else {
       setStudentAttendanceRows(data ?? []);
-      setNotice(`Attendance history loaded: ${(data ?? []).length} record(s), ${fromDate} to ${toDate}.`);
+      setNotice('');
     }
   }
   useEffect(() => {
@@ -580,7 +580,7 @@ function App() {
         </section>
       </> : isAdmin && activeView === 'student-attendance' ? <>
         <div className="page-heading"><div><p className="eyebrow">ADMIN CONTROL CENTRE</p><h1>Student Attendance</h1><p className="subhead">View saved attendance records and attendance totals.</p></div><button className="secondary" onClick={() => navigateTo('admin')}>Back to Admin Dashboard</button></div>
-        {error && <p className="message error">{error}</p>}{notice && <p className="message success">{notice}</p>}
+        {error && <p className="message error">{error}</p>}
         <section className="table-card dashboard-role-panel student-attendance-workspace">
           <details className="student-attendance-history" open>
             <summary className="student-attendance-record-toolbar"><strong>Attendance history &amp; filters</strong><span className="record-count">{studentAttendanceRows.length} records</span></summary>
