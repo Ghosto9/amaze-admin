@@ -135,8 +135,23 @@ function App() {
     if (!supabase || !session) return;
     const query = supabase.from('attendance').select('*').order('clock_in', { ascending: false }).limit(300);
     const { data, error: loadError } = await query;
-    if (loadError) setError(loadError.message);
-    else setRows(data ?? []);
+    if (loadError) { setError(loadError.message); return; }
+    const attendanceRows = data ?? [];
+    if (isAdmin) {
+      // Student accounts must never appear in Admin/Team attendance.
+      // Resolve by the students.auth_user_id relationship, not by name.
+      const { data: studentAccounts, error: studentLookupError } = await supabase
+        .from('students').select('auth_user_id').not('auth_user_id', 'is', null);
+      if (studentLookupError) {
+        setError('Could not verify student accounts. Team attendance is hidden until this check succeeds.');
+        setRows([]);
+        return;
+      }
+      const studentUserIds = new Set((studentAccounts ?? []).map((student) => student.auth_user_id).filter(Boolean));
+      setRows(attendanceRows.filter((row) => !studentUserIds.has(row.user_id)));
+    } else {
+      setRows(attendanceRows);
+    }
   }
 
 
