@@ -557,23 +557,43 @@ function App() {
       </> : isAdmin && activeView === 'student-attendance' ? <>
         <div className="page-heading"><div><p className="eyebrow">ADMIN CONTROL CENTRE</p><h1>Student Attendance</h1><p className="subhead">Mark daily attendance and review the saved register.</p></div><button className="secondary" onClick={() => navigateTo('admin')}>Back to Admin Dashboard</button></div>
         {error && <p className="message error">{error}</p>}{notice && <p className="message success">{notice}</p>}
-        <section className="table-card dashboard-role-panel student-attendance-workspace"><div className="table-heading"><div><h2>Mark attendance</h2><p>One attendance record per student per date.</p></div><span className="record-count">{studentRows.length} students</span></div>          {studentRows.length===0 ? <p className="privacy-note">Add students in Student Management before marking attendance.</p> : <form className="staff-create-form" onSubmit={saveStudentAttendance}>
+        <section className="table-card dashboard-role-panel student-attendance-workspace">
+          <div className="student-attendance-section-head">
+            <div>
+              <span className="section-kicker">DAILY REGISTER</span>
+              <h2>Mark attendance</h2>
+              <p>Record one attendance status per student, per date.</p>
+            </div>
+            <span className="record-count">{studentRows.length} students</span>
+          </div>
+          {studentRows.length===0 ? <div className="student-attendance-empty">Add students in Student Management before marking attendance.</div> : <form className="student-attendance-form" onSubmit={saveStudentAttendance}>
             <label>Student<select required value={studentAttendanceForm.student_id} onChange={e=>setStudentAttendanceForm({...studentAttendanceForm,student_id:e.target.value})}><option value="">Choose student</option>{studentRows.map(student=><option key={student.id} value={student.id}>{student.student_code} — {student.full_name}</option>)}</select></label>
             <label>Date<input required type="date" value={studentAttendanceForm.attendance_date} onChange={e=>setStudentAttendanceForm({...studentAttendanceForm,attendance_date:e.target.value})} /></label>
             <label>Status<select value={studentAttendanceForm.attendance_status} onChange={e=>setStudentAttendanceForm({...studentAttendanceForm,attendance_status:e.target.value})}>{['present','absent','late','half_day','leave'].map(status=><option key={status} value={status}>{status.replace('_',' ')}</option>)}</select></label>
-            <label>Remarks<input maxLength={500} value={studentAttendanceForm.remarks} onChange={e=>setStudentAttendanceForm({...studentAttendanceForm,remarks:e.target.value})} placeholder="Optional note" /></label>
-            <button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save attendance'}</button>
+            <label className="student-field-remarks">Remarks <span className="optional-label">Optional</span><input maxLength={500} value={studentAttendanceForm.remarks} onChange={e=>setStudentAttendanceForm({...studentAttendanceForm,remarks:e.target.value})} placeholder="Add a note, if needed" /></label>
+            <div className="student-attendance-submit"><button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save attendance'}</button></div>
           </form>}
-          <div className="attendance-workspace-divider" />
-          <div className="table-heading"><div><h2>Attendance register &amp; reports</h2><p>Filter saved student attendance records by date range.</p></div><span className="record-count">{studentAttendanceRows.length} records</span></div>
-          <div className="staff-create-form attendance-date-filter">
-            <label>From date<input type="date" value={attendanceFromDate} max={attendanceToDate} onChange={e=>setAttendanceFromDate(e.target.value)} /></label>
-            <label>To date<input type="date" value={attendanceToDate} min={attendanceFromDate} onChange={e=>setAttendanceToDate(e.target.value)} /></label>
-            <button type="button" className="primary" disabled={busy || !attendanceFromDate || !attendanceToDate} onClick={()=>loadStudentAttendance(attendanceFromDate,attendanceToDate)}>Apply date range</button>
-            <button type="button" className="secondary" disabled={busy} onClick={()=>loadStudentAttendance(attendanceFromDate,attendanceToDate)}>Refresh</button>
+          <div className="student-attendance-divider" />
+          <div className="student-attendance-section-head report-section-head">
+            <div>
+              <span className="section-kicker">RECORDS &amp; FILTERS</span>
+              <h2>Attendance register &amp; reports</h2>
+              <p>Review student attendance within a selected date range.</p>
+            </div>
+            <span className="record-count">{studentAttendanceRows.length} records</span>
           </div>
-          <div className="table-scroll"><table><thead><tr><th>DATE</th><th>STUDENT CODE</th><th>STUDENT</th><th>STATUS</th><th>REMARKS</th></tr></thead><tbody>
-            {studentAttendanceRows.length===0 ? <tr><td className="empty" colSpan={5}>No attendance records found in this date range.</td></tr> : studentAttendanceRows.map(item=><tr key={item.id}><td>{item.attendance_date}</td><td>{item.students?.student_code||'—'}</td><td>{item.students?.full_name||'—'}</td><td>{item.attendance_status}</td><td>{item.remarks||'—'}</td></tr>)}
+          <div className="student-attendance-filter-panel">
+            <div className="student-attendance-filters">
+              <label>From date<input type="date" value={attendanceFromDate} max={attendanceToDate} onChange={e=>setAttendanceFromDate(e.target.value)} /></label>
+              <label>To date<input type="date" value={attendanceToDate} min={attendanceFromDate} onChange={e=>setAttendanceToDate(e.target.value)} /></label>
+            </div>
+            <div className="student-attendance-filter-actions">
+              <button type="button" className="primary" disabled={busy || !attendanceFromDate || !attendanceToDate} onClick={()=>loadStudentAttendance(attendanceFromDate,attendanceToDate)}>Apply date range</button>
+              <button type="button" className="secondary" disabled={busy} onClick={()=>loadStudentAttendance(attendanceFromDate,attendanceToDate)}>Refresh</button>
+            </div>
+          </div>
+          <div className="table-scroll student-attendance-table"><table><thead><tr><th>DATE</th><th>STUDENT CODE</th><th>STUDENT</th><th>STATUS</th><th>REMARKS</th></tr></thead><tbody>
+            {studentAttendanceRows.length===0 ? <tr><td className="empty" colSpan={5}>No attendance records found in this date range.</td></tr> : studentAttendanceRows.map(item=><tr key={item.id}><td>{item.attendance_date}</td><td>{item.students?.student_code||'—'}</td><td>{item.students?.full_name||'—'}</td><td><span className="student-attendance-status">{item.attendance_status.replace('_',' ')}</span></td><td>{item.remarks||'—'}</td></tr>)}
           </tbody></table></div>
         </section>
       </> : isAdmin && activeView === 'admission' ? <AdmissionModule supabase={supabase} session={session} onSignOut={signOut} onBackToAdmin={() => navigateTo('admin')} embedded /> : isAdmin && activeView === 'accounts' ? <AccountsModule supabase={supabase} session={session} onBack={() => navigateTo('dashboard')} onBackLabel="Back to launcher" initialTab={accountsInitialTab} /> : isAdmin && activeView === 'student' ? <>
