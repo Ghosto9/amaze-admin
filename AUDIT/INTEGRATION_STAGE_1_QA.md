@@ -140,3 +140,10 @@ Status: IN PROGRESS — no release promotion.
 - PR #24 removes Student Attendance daily roster marking from PR #22: form/state, date-specific roster loading, status and remarks controls, and bulk upsert/save workflow. It converts the page to history-only.
 - This conflicts with the approved requirement to retain marking/save capability. PR #24 is blocked as-is.
 - A comment was posted to PR #24 requesting preservation of roster/save functionality while applying mobile and theme fixes. Finding is documented in `AUDIT/STAGE3_INTEGRATION_BASELINE.md` on the clean integration candidate.
+
+
+### Selective integration candidate #28
+- Opened draft PR #28 from `fix/student-attendance-update-permission` into clean `integration/stage3-release-candidate`.
+- Diff is one 3-line SQL migration granting authenticated UPDATE on `student_attendance`; RLS remains the boundary.
+- Vercel preview status SUCCESS; no Actions run.
+- Draft/unmerged. Migration was already applied live, so production replay is prohibited.
