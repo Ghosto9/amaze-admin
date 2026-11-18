@@ -1,0 +1,44 @@
+name: Dependency security audit
+
+on:
+  push:
+    branches:
+      - test/notification-route-coverage
+  pull_request:
+    branches:
+      - integration/notification-centre-on-accounts
+
+permissions:
+  contents: read
+
+jobs:
+  npm-audit:
+    name: Report dependency vulnerabilities
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Generate a temporary dependency lock for audit
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Run npm audit and print exact findings
+        run: |
+          npm audit --json > npm-audit.json || true
+          node --input-type=commonjs -e "
+            const report = require('./npm-audit.json');
+            console.log('Vulnerability totals:', JSON.stringify(report.metadata?.vulnerabilities ?? {}));
+            for (const [name, item] of Object.entries(report.vulnerabilities ?? {})) {
+              console.log(JSON.stringify({
+                package: name,
+                severity: item.severity,
+                direct: item.isDirect,
+                range: item.range,
+                fixAvailable: item.fixAvailable,
+                advisories: item.via
+              }, null, 2));
+            }
+          "
