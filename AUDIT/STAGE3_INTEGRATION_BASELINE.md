@@ -54,3 +54,36 @@ PR #24's `src/main.jsx` patch removes the daily attendance marking workflow from
 - This migration is already applied live from stabilization, so production migration replay is explicitly prohibited.
 - Vercel status for the head is SUCCESS; no GitHub Actions run.
 - PR remains draft and unmerged. Candidate integration is not yet accepted.
+
+
+## Stage 3.4 — dependency reconstruction review (2026-11-19)
+
+### Work branch
+- Created `integration/stage3.4-dependency-reconstruction` from the clean `integration/stage3-release-candidate` baseline. This is an audit/reconstruction branch; no feature code or migrations have been integrated yet.
+
+### Verified PR ancestry and diff scopes
+- PR #12: `integration/accounts-release-reconciled` → `integration/amaze-admin-release`; 5 files, +306/-95. Accounts module, main/admission adjustments, expense/bank-register migration, Accounts financial read-access migration. Requires extraction and review, not wholesale branch merge.
+- PR #15: `integration/notification-centre-on-accounts` → `integration/accounts-release-reconciled`; 7 files, +553/-14. Adds Notification Centre integration/navigation and verified expense submission behavior while carrying the reconciled Accounts foundation. Depends on #12.
+- PR #17: `test/notification-route-coverage` → `integration/notification-centre-on-accounts`; 6 files, +187/-16. Extracts route resolver, adds route tests and workflows. Depends on notification-centre baseline from #15.
+- PR #18: `security/update-vite-6.4.6` → `test/notification-route-coverage`; 4 files, +168/-3. Vite/SheetJS updates and export tests/workflows. Depends on #17's test branch in current ancestry.
+- PR #21: `fix/student-staff-attendance-separation-2026-11-18` → `integration/notification-centre-on-accounts`; 2 files, +92/-23. Staff-attendance UI role restrictions and RLS migration. Depends on the #15 app baseline; migration requires independent policy review.
+- PR #22: `ui/student-attendance-layout-2026-11-18` → `integration/notification-centre-on-accounts`; 3 files, +189/-21. Student attendance roster marking/save and date-filtered history UI, plus dark-theme CSS. Depends on #15 app baseline.
+- PR #24: `fix/mobile-interface-audit-2026-11-18` → #22 head; it is a downstream UI branch and is blocked because its current patch removes #22's roster state, load, status/remarks editing and bulk-save workflow.
+
+### Divergence check against the clean candidate
+All six source branches compare as diverged from the clean candidate and share the old merge base `36f5de7d373d15df62430f07887a6c208d47b795`; each is behind the candidate by 8 commits. The branch comparisons show large cumulative changes, including Accounts/Admission modules, migrations, Edge Functions and application shell changes. Therefore, PR-level extraction must be based on exact file/patch review and functional dependency checks; neither a merge nor a cherry-pick of whole PR branches is safe without reconciling the shared ancestor.
+
+### Recommended reconstruction order
+1. **Accounts foundation (#12):** identify and isolate only required Accounts code, schema migrations and security policies. Check against current main's Admission and main application files; verify RLS and role boundaries.
+2. **Notification Centre (#15):** selectively integrate the notification components, styles and routing into the accepted Accounts baseline; verify roles and notification actions.
+3. **Notification route tests (#17):** extract pure resolver/tests/workflow after route behavior is present. Keep CI permissions read-only.
+4. **Dependency/SheetJS (#18):** apply the package and export changes to the reconstructed tree; preserve the reviewed lockfile/CI work from #27 and run full clean install/build/test/audits/export tests.
+5. **Staff attendance (#21):** review the migration against the live policy inventory and test role matrix in isolated staging before any production migration.
+6. **Student attendance (#22):** integrate roster/save/history as one functional unit and verify persistence, date filtering, reload and role access.
+7. **Mobile/theme (#24):** extract CSS and shell/layout improvements only; reject any patch that removes attendance entry/save functionality. Re-test dark theme and narrow viewports.
+
+### Stage 3.4 decision
+- Dependency graph and source scopes: **mapped**.
+- Safe wholesale merge/cherry-pick path: **not established**.
+- Feature integration: **not yet started**; this stage remains an audit/reconstruction preparation checkpoint until code-level selective patches can be validated.
+- No merges to main, no deployment, no Supabase changes, and no production migration replay.
