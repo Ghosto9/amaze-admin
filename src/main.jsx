@@ -503,9 +503,9 @@ function App() {
   }
 
   function exportCsv() {
-    const data = exportRows().map((line) => line.map(escapeCsv).join(',')).join('\\r\\n');
+    const data = exportRows().map((line) => line.map(escapeCsv).join(',')).join('\r\n');
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob(['\\uFEFF' + data], { type: 'text/csv;charset=utf-8' }));
+    link.href = URL.createObjectURL(new Blob(['\uFEFF' + data], { type: 'text/csv;charset=utf-8' }));
     link.download = `attendance-${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
     URL.revokeObjectURL(link.href);
