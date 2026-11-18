@@ -88,7 +88,7 @@ export default function NotificationCenter({ supabase, currentUserId, onNavigate
   }
 
   return <div className="notification-center">
-    <button ref={bellRef} type="button" className="notification-center-bell" onClick={() => { setOpen(value => { const next = !value; if (next) setMobilePanelStyle(getMobilePopoverStyle()); else setMobilePanelStyle(null); return next; }); setToast(null); }} aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'} aria-expanded={open} title="Notifications">
+    <button ref={bellRef} type="button" className="notification-center-bell" onClick={() => { const next = !open; setMobilePanelStyle(next ? getMobilePopoverStyle() : null); setOpen(next); setToast(null); }} aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'} aria-expanded={open} title="Notifications">
       <Bell size={19} />{unread > 0 && <span className="notification-center-count">{unread > 99 ? '99+' : unread}</span>}
     </button>
     {toast && !open && <div className="notification-center-toast" role="status" style={getMobilePopoverStyle()}>
