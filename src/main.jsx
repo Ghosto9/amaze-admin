@@ -612,23 +612,22 @@ function App() {
             </tbody></table></div>
             <div className="student-attendance-roster-save"><button type="button" className="primary" disabled={busy} onClick={saveAttendanceRoster}>{busy?'Saving…':'Save daily attendance'}</button><span>{studentRows.filter(student=>attendanceRoster[student.id]?.status).length} of {studentRows.length} marked</span></div>
           </>}
-          <div className="student-attendance-record-toolbar">
-            <strong>Saved attendance records</strong>
-            <span className="record-count">{studentAttendanceRows.length} records</span>
-          </div>
-          <div className="student-attendance-filter-panel">
-            <div className="student-attendance-filters">
-              <label>From date<input type="date" value={attendanceFromDate} max={attendanceToDate} onChange={e=>setAttendanceFromDate(e.target.value)} /></label>
-              <label>To date<input type="date" value={attendanceToDate} min={attendanceFromDate} onChange={e=>setAttendanceToDate(e.target.value)} /></label>
+          <details className="student-attendance-history">
+            <summary className="student-attendance-record-toolbar"><strong>Attendance history &amp; filters</strong><span className="record-count">{studentAttendanceRows.length} records</span></summary>
+            <div className="student-attendance-filter-panel">
+              <div className="student-attendance-filters">
+                <label>From date<input type="date" value={attendanceFromDate} max={attendanceToDate} onChange={e=>setAttendanceFromDate(e.target.value)} /></label>
+                <label>To date<input type="date" value={attendanceToDate} min={attendanceFromDate} onChange={e=>setAttendanceToDate(e.target.value)} /></label>
+              </div>
+              <div className="student-attendance-filter-actions">
+                <button type="button" className="primary" disabled={busy || !attendanceFromDate || !attendanceToDate} onClick={()=>loadStudentAttendance(attendanceFromDate,attendanceToDate)}>{busy?'Loading…':'Apply date range'}</button>
+                <button type="button" className="secondary" disabled={busy} onClick={()=>loadStudentAttendance(attendanceFromDate,attendanceToDate)}>{busy?'Loading…':'Refresh records'}</button>
+              </div>
             </div>
-            <div className="student-attendance-filter-actions">
-              <button type="button" className="primary" disabled={busy || !attendanceFromDate || !attendanceToDate} onClick={()=>loadStudentAttendance(attendanceFromDate,attendanceToDate)}>Apply date range</button>
-              <button type="button" className="secondary" disabled={busy} onClick={()=>loadStudentAttendance(attendanceFromDate,attendanceToDate)}>Refresh</button>
-            </div>
-          </div>
-          <div className="table-scroll student-attendance-table"><table><thead><tr><th>DATE</th><th>STUDENT CODE</th><th>STUDENT</th><th>STATUS</th><th>REMARKS</th></tr></thead><tbody>
-            {studentAttendanceRows.length===0 ? <tr><td className="empty" colSpan={5}>No attendance records found in this date range.</td></tr> : studentAttendanceRows.map(item=><tr key={item.id}><td>{item.attendance_date}</td><td>{item.students?.student_code||'—'}</td><td>{item.students?.full_name||'—'}</td><td><span className="student-attendance-status">{item.attendance_status.replace('_',' ')}</span></td><td>{item.remarks||'—'}</td></tr>)}
-          </tbody></table></div>
+            <div className="table-scroll student-attendance-table"><table><thead><tr><th>DATE</th><th>STUDENT CODE</th><th>STUDENT</th><th>STATUS</th><th>REMARKS</th></tr></thead><tbody>
+              {studentAttendanceRows.length===0 ? <tr><td className="empty" colSpan={5}>No attendance records found in this date range.</td></tr> : studentAttendanceRows.map(item=><tr key={item.id}><td>{item.attendance_date}</td><td>{item.students?.student_code||'—'}</td><td>{item.students?.full_name||'—'}</td><td><span className="student-attendance-status">{item.attendance_status.replace('_',' ')}</span></td><td>{item.remarks||'—'}</td></tr>)}
+            </tbody></table></div>
+          </details>
         </section>
       </> : isAdmin && activeView === 'admission' ? <AdmissionModule supabase={supabase} session={session} onSignOut={signOut} onBackToAdmin={() => navigateTo('admin')} embedded /> : isAdmin && activeView === 'accounts' ? <AccountsModule supabase={supabase} session={session} onBack={() => navigateTo('dashboard')} onBackLabel="Back to launcher" initialTab={accountsInitialTab} /> : isAdmin && activeView === 'student' ? <>
         <div className="page-heading"><div><p className="eyebrow">ADMIN VIEW · STUDENT ROLE</p><h1>Student Dashboard</h1><p className="subhead">Student dashboard entry point for administrative review.</p></div><button className="secondary" onClick={() => navigateTo('dashboard')}>Back to launcher</button></div>
