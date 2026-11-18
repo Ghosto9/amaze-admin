@@ -466,3 +466,10 @@ html[data-theme="dark"] .student-attendance-table th{background:var(--surface-mu
 .student-attendance-roster-save span{font-size:12px;color:var(--muted,#748296)}
 html[data-theme="dark"] .student-attendance-roster input,html[data-theme="dark"] .student-attendance-roster select,html[data-theme="dark"] .student-attendance-roster-toolbar input{background:var(--surface,#1b2935);color:var(--text,#e7edf2)}
 @media(max-width:700px){.student-attendance-roster-toolbar{align-items:stretch;flex-direction:column}.student-attendance-roster-toolbar label{width:100%}.student-attendance-roster-actions{flex-direction:column}.student-attendance-roster-actions button{width:100%}.student-attendance-roster-save{align-items:stretch;flex-direction:column}.student-attendance-roster-save button{width:100%}.student-attendance-roster table{min-width:650px}}
+
+.student-attendance-history{margin-top:18px;border-top:1px solid var(--border,#e6ebef);padding-top:12px}
+.student-attendance-history>summary{cursor:pointer;list-style:none}
+.student-attendance-history>summary::-webkit-details-marker{display:none}
+.student-attendance-history>summary:after{content:"▾";font-size:12px;color:var(--muted,#748296);margin-left:8px}
+.student-attendance-history[open]>summary:after{content:"▴"}
+.student-attendance-history .student-attendance-filter-panel{margin-top:12px}
