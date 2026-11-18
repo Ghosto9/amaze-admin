@@ -46,3 +46,11 @@ PR #18 currently targets `test/notification-route-coverage`, and `security/updat
 
 ## Review finding — PR #24 attendance regression (2026-11-19)
 PR #24's `src/main.jsx` patch removes the daily attendance marking workflow from PR #22: roster state, load-by-date, bulk upsert save, status/remarks inputs, and the save action. It replaces the student attendance page with history-only viewing. This conflicts with the approved requirement that the student attendance workspace retain marking and saving. PR #24 is **blocked for integration as-is**; a review comment was posted requesting that the roster/save workflow be preserved while responsive/theme fixes are applied.
+
+
+## Selective candidate opened — PR #28
+- Draft PR #28: `fix/student-attendance-update-permission` → `integration/stage3-release-candidate`.
+- Exact patch: one SQL migration with 3 lines granting UPDATE on `public.student_attendance` to authenticated; RLS remains the authorization boundary.
+- This migration is already applied live from stabilization, so production migration replay is explicitly prohibited.
+- Vercel status for the head is SUCCESS; no GitHub Actions run.
+- PR remains draft and unmerged. Candidate integration is not yet accepted.
