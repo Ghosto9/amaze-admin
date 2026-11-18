@@ -502,7 +502,7 @@ function App() {
 
   if (!session) return <main className="login-wrap"><section className="login-card">
     <AmazeBrand />
-    <p className="eyebrow">MANAGEMENT APPLICATION</p><h1>Good day</h1><p className="subhead">Sign in to access your workspace.</p>
+    <h1>Sign in</h1>
     <form onSubmit={signIn}>
       <label>Email<input type="email" autoComplete="username" required value={name} onChange={(event) => setName(event.target.value)} placeholder="you@company.com" /></label>
       <label>Password
@@ -515,8 +515,8 @@ function App() {
       {notice && <p className="message success">{notice}</p>}
       <div className="login-actions"><button type="button" className="forgot-password" onClick={resetPassword} disabled={busy}>Forgot password?</button></div>
       <button className="primary full" disabled={busy}>{busy ? 'Please wait…' : 'Sign in'}</button>
-    </form><p className="login-foot">Use the account credentials provided by your administrator.</p>
-  </section><p className="copyright">Amaze Coding Solutions</p></main>;
+    </form>
+  </section></main>;
 
   if (isAccounts) return <main className="app-shell"><AppHeader supabase={supabase} session={session} role="accounts" activeView="accounts" onNavigate={navigateSharedHeader} onSignOut={signOut} onChangePassword={() => { setError(''); setNotice(''); setShowPasswordPanel(true); }} onRefresh={() => window.location.reload()} /><AccountsModule supabase={supabase} session={session} onBack={signOut} onBackLabel="Sign out" onNotificationNavigate={handleNotificationNavigate} sharedHeader /></main>;
   if (!isAdmin && !isStaff && !isStudent) return <main className="admission-page"><AmazeBrand compact /><h1>Access unavailable</h1><p>Your account does not have an enabled application role. Contact the administrator.</p><button className="admission-quiet" onClick={signOut}>Sign out</button></main>;
