@@ -15,6 +15,8 @@ export default function AccountsModule({ supabase, session, onBack, onBackLabel 
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [admissions, setAdmissions] = useState([]);
+  const [students, setStudents] = useState([]);
+  const [courses, setCourses] = useState([]);
   const [payments, setPayments] = useState([]);
   const [dues, setDues] = useState([]);
   const [allocations, setAllocations] = useState([]);
@@ -29,47 +31,49 @@ export default function AccountsModule({ supabase, session, onBack, onBackLabel 
   const refresh = useCallback(async () => {
     if (!supabase) return;
     setBusy(true); setError(''); setNotice('');
-    if (isAccounts) {
-      const { data, error: expenseError } = await supabase.from('expenses').select('*').order('expense_date', { ascending: false }).limit(2000);
-      setExpenseSchemaReady(!expenseError);
-      if (expenseError) {
-        setExpenses([]);
-        setError(/relation .* does not exist|schema cache/i.test(expenseError.message || '') ? 'Expense register migration is not installed yet.' : expenseError.message);
-      } else {
-        setExpenses(data || []);
-        setAdmissions([]); setPayments([]); setDues([]); setAllocations([]); setCorrections([]); setBankRows([]);
+    const pageSize = 1000;
+    const fetchAll = async (buildQuery, orders) => {
+      const rows = [];
+      for (let offset = 0; ; offset += pageSize) {
+        let query = buildQuery();
+        for (const order of orders) query = query.order(order.column, { ascending: order.ascending });
+        const { data, error: queryError } = await query.range(offset, offset + pageSize - 1);
+        if (queryError) throw queryError;
+        const batch = data || [];
+        rows.push(...batch);
+        if (batch.length < pageSize) return rows;
       }
+    };
+    try {
+      const [a, p, d, l, c, e, b, s, courses] = await Promise.all([
+        fetchAll(() => supabase.from('admissions').select('id,admission_number,student_id,course_id,admission_date,course_fee,status,expected_end_date'), [{ column: 'admission_date', ascending: false }, { column: 'id', ascending: true }]),
+        fetchAll(() => supabase.from('payments').select('id,receipt_number,admission_id,student_id,amount_received,payment_date,payment_mode,transaction_reference,remarks'), [{ column: 'payment_date', ascending: false }, { column: 'id', ascending: true }]),
+        fetchAll(() => supabase.from('v_fee_due_balances').select('fee_due_id,admission_id,installment_number,installment_label,due_date,amount_due,paid_amount,balance_amount,status'), [{ column: 'due_date', ascending: true }, { column: 'fee_due_id', ascending: true }]),
+        fetchAll(() => supabase.from('payment_allocations').select('id,payment_id,fee_due_id,admission_id,entry_type,amount_allocated,created_at'), [{ column: 'created_at', ascending: false }, { column: 'id', ascending: true }]),
+        fetchAll(() => supabase.from('payment_receipt_corrections').select('id,payment_id,correction_type,reason,replacement_payment_id,created_at'), [{ column: 'created_at', ascending: false }, { column: 'id', ascending: true }]),
+        fetchAll(() => supabase.from('expenses').select('*'), [{ column: 'expense_date', ascending: false }, { column: 'id', ascending: true }]),
+        fetchAll(() => supabase.from('bank_statement_entries').select('*'), [{ column: 'transaction_date', ascending: false }, { column: 'id', ascending: true }]),
+        fetchAll(() => supabase.from('v_accounts_student_reference').select('id,student_code,full_name'), [{ column: 'full_name', ascending: true }, { column: 'id', ascending: true }]),
+        fetchAll(() => supabase.from('courses').select('id,course_code,course_name'), [{ column: 'course_name', ascending: true }, { column: 'id', ascending: true }]),
+      ]);
+      setAdmissions(a); setPayments(p); setDues(d); setAllocations(l); setCorrections(c);
+      setExpenses(e); setBankRows(b); setStudents(s); setCourses(courses);
+      setExpenseSchemaReady(true);
+    } catch (loadError) {
+      setAdmissions([]); setPayments([]); setDues([]); setAllocations([]); setCorrections([]);
+      setExpenses([]); setBankRows([]); setStudents([]); setCourses([]);
+      setExpenseSchemaReady(false);
+      setError(`Finance data could not be loaded completely: ${loadError?.message || 'Unknown error'}`);
+    } finally {
       setBusy(false);
-      return;
     }
-    const [a,p,d,l,c,e,b] = await Promise.all([
-      supabase.from('admissions').select('id,admission_number,admission_date,course_fee,status,students(full_name,student_code),courses(course_name)').order('admission_date', { ascending: false }).limit(1000),
-      supabase.from('payments').select('id,receipt_number,admission_id,student_id,amount_received,payment_date,payment_mode,transaction_reference,remarks').order('payment_date', { ascending: false }).limit(2000),
-      supabase.from('v_fee_due_balances').select('*').limit(3000),
-      supabase.from('payment_allocations').select('*').order('created_at', { ascending: false }).limit(3000),
-      supabase.from('payment_receipt_corrections').select('*').order('created_at', { ascending: false }).limit(1000),
-      supabase.from('expenses').select('*').order('expense_date', { ascending: false }).limit(2000),
-      supabase.from('bank_statement_entries').select('*').order('transaction_date', { ascending: false }).limit(3000),
-    ]);
-    const coreError = [a,p,d,l,c].find(x => x.error)?.error;
-    if (coreError) setError(coreError.message);
-    else {
-      setAdmissions(a.data || []); setPayments(p.data || []); setDues(d.data || []);
-      setAllocations(l.data || []); setCorrections(c.data || []);
-    }
-    setExpenseSchemaReady(!e.error);
-    if (!e.error) setExpenses(e.data || []);
-    if (!b.error) setBankRows(b.data || []);
-    if ((e.error && /relation .* does not exist|schema cache/i.test(e.error.message || '')) ||
-        (b.error && /relation .* does not exist|schema cache/i.test(b.error.message || ''))) {
-      setNotice('Expense and bank reconciliation database migration is not installed yet. Their screens are prepared but data entry remains disabled.');
-    }
-    setBusy(false);
-  }, [supabase, isAccounts]);
+  }, [supabase]);
 
   useEffect(() => { refresh(); }, [refresh]);
 
   const admissionById = useMemo(() => new Map(admissions.map(row => [row.id, row])), [admissions]);
+  const studentById = useMemo(() => new Map(students.map(row => [row.id, row])), [students]);
+  const courseById = useMemo(() => new Map(courses.map(row => [row.id, row])), [courses]);
   const paymentById = useMemo(() => new Map(payments.map(row => [row.id, row])), [payments]);
   const totalCollections = payments.reduce((sum, row) => sum + Number(row.amount_received || 0), 0);
   const totalOutstanding = dues.reduce((sum, row) => sum + Math.max(0, Number(row.balance_amount || 0)), 0);
@@ -187,7 +191,7 @@ export default function AccountsModule({ supabase, session, onBack, onBackLabel 
     };
     addSheet('Collections', payments.map(p => ({
       Receipt: p.receipt_number, Date: p.payment_date, Admission: admissionById.get(p.admission_id)?.admission_number || '',
-      Student: admissionById.get(p.admission_id)?.students?.full_name || '', Mode: p.payment_mode,
+      Student: studentById.get(admissionById.get(p.admission_id)?.student_id)?.full_name || '', Mode: p.payment_mode,
       Amount: Number(p.amount_received || 0), Reference: p.transaction_reference || ''
     })));
     addSheet('Outstanding', dues.map(d => ({
@@ -207,27 +211,19 @@ export default function AccountsModule({ supabase, session, onBack, onBackLabel 
   }
 
   if (!isAdmin && !isAccounts) return <main className="accounts-page"><h1>Accounts access unavailable</h1><p>This workspace is limited to Admin and Accounts roles.</p></main>;
-  if (isAccounts && !error && (admissions.length || payments.length || dues.length)) {
-    // Data is shown only when the database independently authorizes the Accounts role through RLS.
-  }
-
-  if (isAccounts && (busy || error)) return <main className="accounts-page"><header className="accounts-header"><div><p className="accounts-eyebrow">AMAZE ACCOUNTS</p><h1>Accounts workspace</h1><p>Your sign-in is recognized. Financial access is controlled separately.</p></div><button className="accounts-button quiet" onClick={onBack}>Sign out</button></header><section className="accounts-permission"><h2>Access is safely restricted</h2><p>{busy ? 'Checking approved finance permissions…' : 'Finance permissions have not yet been approved and enabled for this account. No student, admission, receipt, fee balance, allocation, expense or bank records are displayed.'}</p></section></main>;
-
-  const tabs = isAccounts
-    ? [['overview','Overview'], ['expenses','Expenses']]
-    : [
-      ['overview','Overview'], ['collections','Collections'], ['outstanding','Outstanding'],
-      ['expenses','Expenses'], ['profit-loss','Profit & Loss'], ['reconciliation','Bank Reconciliation'], ['reports','Reports']
-    ];
+  const tabs = [
+    ['overview','Overview'], ['collections','Collections'], ['outstanding','Outstanding'],
+    ['expenses','Expenses'], ['profit-loss','Profit & Loss'], ['reconciliation','Bank Reconciliation'], ['reports','Reports']
+  ];
 
   return <main className="accounts-page">
     <header className="accounts-header">
       <div><p className="accounts-eyebrow">AMAZE ACCOUNTS</p><h1>Accounts Dashboard</h1><p>Financial operations, expense control and reporting</p></div>
       <div className="accounts-header-actions"><button className="accounts-button quiet" onClick={onBack}>{onBackLabel}</button><button className="accounts-button" onClick={refresh} disabled={busy}>Refresh</button></div>
     </header>
-    {error && <div className="accounts-alert error" role="alert">{isAccounts ? 'Finance permissions have not been approved and enabled for this account. No financial records are displayed.' : error}</div>}
+    {error && <div className="accounts-alert error" role="alert">{error}</div>}
     {notice && <div className="accounts-alert" role="status">{notice}</div>}
-    {isAccounts && error && <section className="accounts-permission"><h2>Access is safely restricted</h2><p>Your sign-in is recognized. An administrator must approve the Accounts role's read/write permissions before financial records can be loaded.</p></section>}
+    
     <nav className="accounts-tabs" aria-label="Accounts modules">{tabs.map(([key,label])=><button key={key} className={tab===key?'active':''} onClick={()=>setTab(key)}>{label}</button>)}</nav>
     {tab==='overview' && (isAccounts ? <>
       <section className="accounts-kpis">
@@ -238,7 +234,7 @@ export default function AccountsModule({ supabase, session, onBack, onBackLabel 
       </section>
       <section className="accounts-panel"><div className="accounts-panel-heading"><div><h2>Accounts workspaces</h2><p>Open the expense register or view modules awaiting separate finance permissions.</p></div></div><div className="accounts-module-grid">
         <button onClick={()=>setTab('expenses')}><strong>Expenses</strong><span>Manually enter expenses and track Admin approval</span><b>Open module →</b></button>
-        {['Collections','Outstanding','Profit & Loss','Bank Reconciliation','Reports'].map(label=><div className="accounts-module-locked" key={label}><strong>{label}</strong><span>Requires separate finance data access approval</span><b>Access restricted</b></div>)}
+        {tabs.slice(1).map(([key,label])=><button key={key} onClick={()=>setTab(key)}><strong>{label}</strong><span>{key==='collections'?'Receipt register and payment modes':key==='outstanding'?'Installments and balances':key==='expenses'?'Expense register and approvals':key==='profit-loss'?'Management operating summary':key==='reconciliation'?'Bank statement register':'Exports and audit history'}</span><b>Open module →</b></button>)}
       </div></section>
     </> : <>
       <section className="accounts-kpis">
@@ -249,12 +245,12 @@ export default function AccountsModule({ supabase, session, onBack, onBackLabel 
       </section>
       <section className="accounts-panel"><div className="accounts-panel-heading"><div><h2>Financial workspaces</h2><p>Open a module to review its register and controls.</p></div></div><div className="accounts-module-grid">{tabs.slice(1).map(([key,label])=><button key={key} onClick={()=>setTab(key)}><strong>{label}</strong><span>{key==='collections'?'Receipts and payment modes':key==='outstanding'?'Installments and overdue balances':key==='expenses'?'Expense register and approvals':key==='profit-loss'?'Income and operating result':key==='reconciliation'?'Statement matching and exceptions':'Exports and audit history'}</span><b>Open module →</b></button>)}</div></section>
     </>)}
-    {!isAccounts && tab==='collections' && <section className="accounts-panel"><div className="accounts-panel-heading"><div><h2>Collections register</h2><p>Receipt history is read from the existing payments ledger.</p></div><strong>{money(totalCollections)}</strong></div><div className="accounts-table-wrap"><table><thead><tr><th>Receipt</th><th>Date</th><th>Student</th><th>Admission</th><th>Mode</th><th>Amount</th><th>Reference</th></tr></thead><tbody>{payments.map(p=><tr key={p.id}><td>{p.receipt_number}</td><td>{dateLabel(p.payment_date)}</td><td>{admissionById.get(p.admission_id)?.students?.full_name || '—'}</td><td>{admissionById.get(p.admission_id)?.admission_number || '—'}</td><td>{p.payment_mode}</td><td>{money(p.amount_received)}</td><td>{p.transaction_reference || '—'}</td></tr>)}</tbody></table>{!payments.length&&<p className="accounts-empty">No receipts found.</p>}</div></section>}
-    {!isAccounts && tab==='outstanding' && <section className="accounts-panel"><div className="accounts-panel-heading"><div><h2>Outstanding fee register</h2><p>Installment balances come from the existing fee balance view.</p></div><strong>{money(totalOutstanding)}</strong></div><div className="accounts-table-wrap"><table><thead><tr><th>Student</th><th>Admission</th><th>Installment</th><th>Due date</th><th>Due</th><th>Paid</th><th>Balance</th></tr></thead><tbody>{dues.filter(d=>Number(d.balance_amount||0)>0).map(d=><tr key={d.id}><td>{admissionById.get(d.admission_id)?.students?.full_name||'—'}</td><td>{admissionById.get(d.admission_id)?.admission_number||'—'}</td><td>{d.installment_label||d.installment_number||'—'}</td><td>{dateLabel(d.due_date)}</td><td>{money(d.amount_due)}</td><td>{money(d.paid_amount)}</td><td>{money(d.balance_amount)}</td></tr>)}</tbody></table>{!dues.length&&<p className="accounts-empty">No installment balances found.</p>}</div></section>}
+    {tab==='collections' && <section className="accounts-panel"><div className="accounts-panel-heading"><div><h2>Collections register</h2><p>Receipt history is read from the existing payments ledger.</p></div><strong>{money(totalCollections)}</strong></div><div className="accounts-table-wrap"><table><thead><tr><th>Receipt</th><th>Date</th><th>Student</th><th>Admission</th><th>Mode</th><th>Amount</th><th>Reference</th></tr></thead><tbody>{payments.map(p=><tr key={p.id}><td>{p.receipt_number}</td><td>{dateLabel(p.payment_date)}</td><td>{studentById.get(admissionById.get(p.admission_id)?.student_id)?.full_name || '—'}</td><td>{admissionById.get(p.admission_id)?.admission_number || '—'}</td><td>{p.payment_mode}</td><td>{money(p.amount_received)}</td><td>{p.transaction_reference || '—'}</td></tr>)}</tbody></table>{!payments.length&&<p className="accounts-empty">No receipts found.</p>}</div></section>}
+    {tab==='outstanding' && <section className="accounts-panel"><div className="accounts-panel-heading"><div><h2>Outstanding fee register</h2><p>Installment balances come from the existing fee balance view.</p></div><strong>{money(totalOutstanding)}</strong></div><div className="accounts-table-wrap"><table><thead><tr><th>Student</th><th>Admission</th><th>Installment</th><th>Due date</th><th>Due</th><th>Paid</th><th>Balance</th></tr></thead><tbody>{dues.filter(d=>Number(d.balance_amount||0)>0).map(d=><tr key={d.id}><td>{studentById.get(admissionById.get(d.admission_id)?.student_id)?.full_name||'—'}</td><td>{admissionById.get(d.admission_id)?.admission_number||'—'}</td><td>{d.installment_label||d.installment_number||'—'}</td><td>{dateLabel(d.due_date)}</td><td>{money(d.amount_due)}</td><td>{money(d.paid_amount)}</td><td>{money(d.balance_amount)}</td></tr>)}</tbody></table>{!dues.length&&<p className="accounts-empty">No installment balances found.</p>}</div></section>}
     {tab==='expenses' && <section className="accounts-panel"><div className="accounts-panel-heading"><div><h2>Expense register</h2><p>Separate expense ledger; it does not alter student receipts or fee balances.</p></div><strong>{money(totalExpenses)}</strong></div>{(isAdmin||isAccounts)&&expenseSchemaReady&&<form className="accounts-form" onSubmit={saveExpense}><label>Date<input type="date" required value={expenseForm.expense_date} onChange={e=>setExpenseForm({...expenseForm,expense_date:e.target.value})}/></label><label>Party<input required value={expenseForm.party} onChange={e=>setExpenseForm({...expenseForm,party:e.target.value})} placeholder="Vendor / payee"/></label><label>Purpose<input required value={expenseForm.purpose} onChange={e=>setExpenseForm({...expenseForm,purpose:e.target.value})} placeholder="Expense purpose"/></label><label>Category<select required value={expenseForm.category} onChange={e=>setExpenseForm({...expenseForm,category:e.target.value})}>{['Rent','Salaries','Utilities','Internet & Mobile','Travel','Office Supplies','Training & Education','Marketing','Maintenance','Bank Charges','Taxes & Compliance','Other'].map(x=><option key={x}>{x}</option>)}</select></label><label>Amount<input required type="number" min="0.01" step="0.01" value={expenseForm.amount} onChange={e=>setExpenseForm({...expenseForm,amount:e.target.value})}/></label><label>Mode<select value={expenseForm.mode} onChange={e=>setExpenseForm({...expenseForm,mode:e.target.value})}>{['cash','upi','bank_transfer','card','cheque','other'].map(x=><option key={x} value={x}>{x.replace('_',' ')}</option>)}</select></label><label>Invoice reference<input value={expenseForm.invoice_ref} onChange={e=>setExpenseForm({...expenseForm,invoice_ref:e.target.value})}/></label><label>Bank / UPI reference<input value={expenseForm.bank_upi_ref} onChange={e=>setExpenseForm({...expenseForm,bank_upi_ref:e.target.value})}/></label><label>GST applicable<select value={String(expenseForm.gst_applicable)} onChange={e=>setExpenseForm({...expenseForm,gst_applicable:e.target.value==='true'})}><option value="false">No</option><option value="true">Yes</option></select></label><label>Document status<select value={expenseForm.document_status} onChange={e=>setExpenseForm({...expenseForm,document_status:e.target.value})}>{['pending','received','verified','not_applicable'].map(x=><option key={x}>{x}</option>)}</select></label><label>Approval workflow<input value="Submitted for Admin approval" readOnly /></label><label>Remarks<input value={expenseForm.remarks} onChange={e=>setExpenseForm({...expenseForm,remarks:e.target.value})}/></label><button className="accounts-button" disabled={busy}>Submit expense for approval</button></form>}<div className="accounts-table-wrap"><table><thead><tr><th>Date</th><th>Party</th><th>Purpose</th><th>Category</th><th>Amount</th><th>Mode</th><th>Approval</th><th>Status</th><th>Action</th></tr></thead><tbody>{expenses.map(e=><tr key={e.id}><td>{dateLabel(e.expense_date)}</td><td>{e.party}</td><td>{e.purpose}</td><td>{e.category}</td><td>{money(e.amount)}</td><td>{e.mode}</td><td>{e.approval_status}{e.rejection_reason ? ` · ${e.rejection_reason}` : ''}</td><td>{e.status}</td><td>{isAdmin && e.created_by !== session.user.id && e.status === 'submitted' && e.approval_status === 'pending' ? <div className="accounts-row-actions"><input aria-label="Review note" placeholder="Rejection reason" value={reviewNote} onChange={event=>setReviewNote(event.target.value)} /><button className="accounts-button" disabled={busy} onClick={()=>reviewExpense(e,'approved')}>Approve</button><button className="accounts-button danger" disabled={busy} onClick={()=>reviewExpense(e,'rejected')}>Reject</button></div> : isAdmin && e.created_by !== session.user.id && e.status === 'submitted' && e.approval_status === 'approved' ? <button className="accounts-button" disabled={busy} onClick={()=>postExpense(e)}>Post expense</button> : '—'}</td></tr>)}</tbody></table>{!expenseSchemaReady&&<p className="accounts-empty">Expense register migration is not installed yet. Manual entry is disabled until the database is ready.</p>}{expenseSchemaReady&&!expenses.length&&<p className="accounts-empty">No expenses have been entered yet.</p>}</div></section>}
-    {!isAccounts && tab==='profit-loss' && <section className="accounts-panel"><div className="accounts-panel-heading"><div><h2>Profit & Loss overview</h2><p>Operational summary based on recorded collections and approved, posted expenses.</p></div></div><div className="accounts-pl"><div><span>Collections</span><strong>{money(totalCollections)}</strong></div><div><span>Approved expenses</span><strong>{money(totalExpenses)}</strong></div><div><span>Net result</span><strong>{money(netResult)}</strong></div></div><p className="accounts-note">This is a management summary, not a statutory profit-and-loss statement. GST, accruals, refunds and non-cash adjustments require separate accounting treatment.</p></section>}
-    {!isAccounts && tab==='reconciliation' && <section className="accounts-panel"><div className="accounts-panel-heading"><div><h2>Bank reconciliation</h2><p>Record statement lines and match them against receipts or approved expenses.</p></div><strong>{unmatchedBank} unmatched</strong></div>{isAdmin&&<form className="accounts-form" onSubmit={saveBankEntry}><label>Date<input type="date" required value={bankForm.transaction_date} onChange={e=>setBankForm({...bankForm,transaction_date:e.target.value})}/></label><label>Description<input required value={bankForm.description} onChange={e=>setBankForm({...bankForm,description:e.target.value})}/></label><label>Amount<input type="number" min="0.01" step="0.01" required value={bankForm.amount} onChange={e=>setBankForm({...bankForm,amount:e.target.value})}/></label><label>Direction<select value={bankForm.direction} onChange={e=>setBankForm({...bankForm,direction:e.target.value})}><option value="debit">Debit</option><option value="credit">Credit</option></select></label><label>Mode<select value={bankForm.payment_mode} onChange={e=>setBankForm({...bankForm,payment_mode:e.target.value})}><option value="bank_transfer">Bank transfer</option><option value="upi">UPI</option><option value="cheque">Cheque</option><option value="card">Card</option><option value="other">Other</option></select></label><label>Transaction reference<input value={bankForm.transaction_reference} onChange={e=>setBankForm({...bankForm,transaction_reference:e.target.value})}/></label><button className="accounts-button" disabled={busy}>Add statement line</button></form>}<div className="accounts-table-wrap"><table><thead><tr><th>Date</th><th>Description</th><th>Reference</th><th>Direction</th><th>Amount</th><th>Match status</th></tr></thead><tbody>{bankRows.map(r=><tr key={r.id}><td>{dateLabel(r.transaction_date)}</td><td>{r.description}</td><td>{r.transaction_reference||'—'}</td><td>{r.direction}</td><td>{money(r.amount)}</td><td>{r.match_status}</td></tr>)}</tbody></table>{!bankRows.length&&<p className="accounts-empty">Bank statement schema is pending. Reconciliation remains inactive until the migration is installed.</p>}</div></section>}
-    {!isAccounts && tab==='reports' && <section className="accounts-panel"><div className="accounts-panel-heading"><div><h2>Accounts reports</h2><p>Export existing receipts, installment balances, expenses and receipt correction history.</p></div><button className="accounts-button" onClick={exportReport}>Export Excel workbook</button></div><div className="accounts-report-list"><p><strong>Collections:</strong> {payments.length} receipts · {money(totalCollections)}</p><p><strong>Outstanding:</strong> {dues.filter(d=>Number(d.balance_amount||0)>0).length} open installments · {money(totalOutstanding)}</p><p><strong>Allocations:</strong> {allocations.length} allocation ledger entries</p><p><strong>Receipt corrections:</strong> {corrections.length} correction events</p><p><strong>Expenses:</strong> {expenses.length} expense entries</p><p><strong>Bank statement:</strong> {bankRows.length} statement lines</p></div></section>}
+    {tab==='profit-loss' && <section className="accounts-panel"><div className="accounts-panel-heading"><div><h2>Profit & Loss overview</h2><p>Operational summary based on recorded collections and approved, posted expenses.</p></div></div><div className="accounts-pl"><div><span>Collections</span><strong>{money(totalCollections)}</strong></div><div><span>Approved expenses</span><strong>{money(totalExpenses)}</strong></div><div><span>Net result</span><strong>{money(netResult)}</strong></div></div><p className="accounts-note">This is a management summary, not a statutory profit-and-loss statement. GST, accruals, refunds and non-cash adjustments require separate accounting treatment.</p></section>}
+    {tab==='reconciliation' && <section className="accounts-panel"><div className="accounts-panel-heading"><div><h2>Bank reconciliation</h2><p>Record statement lines and match them against receipts or approved expenses.</p></div><strong>{unmatchedBank} unmatched</strong></div>{isAdmin&&<form className="accounts-form" onSubmit={saveBankEntry}><label>Date<input type="date" required value={bankForm.transaction_date} onChange={e=>setBankForm({...bankForm,transaction_date:e.target.value})}/></label><label>Description<input required value={bankForm.description} onChange={e=>setBankForm({...bankForm,description:e.target.value})}/></label><label>Amount<input type="number" min="0.01" step="0.01" required value={bankForm.amount} onChange={e=>setBankForm({...bankForm,amount:e.target.value})}/></label><label>Direction<select value={bankForm.direction} onChange={e=>setBankForm({...bankForm,direction:e.target.value})}><option value="debit">Debit</option><option value="credit">Credit</option></select></label><label>Mode<select value={bankForm.payment_mode} onChange={e=>setBankForm({...bankForm,payment_mode:e.target.value})}><option value="bank_transfer">Bank transfer</option><option value="upi">UPI</option><option value="cheque">Cheque</option><option value="card">Card</option><option value="other">Other</option></select></label><label>Transaction reference<input value={bankForm.transaction_reference} onChange={e=>setBankForm({...bankForm,transaction_reference:e.target.value})}/></label><button className="accounts-button" disabled={busy}>Add statement line</button></form>}<div className="accounts-table-wrap"><table><thead><tr><th>Date</th><th>Description</th><th>Reference</th><th>Direction</th><th>Amount</th><th>Match status</th></tr></thead><tbody>{bankRows.map(r=><tr key={r.id}><td>{dateLabel(r.transaction_date)}</td><td>{r.description}</td><td>{r.transaction_reference||'—'}</td><td>{r.direction}</td><td>{money(r.amount)}</td><td>{r.match_status}</td></tr>)}</tbody></table>{!bankRows.length&&<p className="accounts-empty">Bank statement schema is pending. Reconciliation remains inactive until the migration is installed.</p>}</div></section>}
+    {tab==='reports' && <section className="accounts-panel"><div className="accounts-panel-heading"><div><h2>Accounts reports</h2><p>Export existing receipts, installment balances, expenses and receipt correction history.</p></div><button className="accounts-button" onClick={exportReport}>Export Excel workbook</button></div><div className="accounts-report-list"><p><strong>Collections:</strong> {payments.length} receipts · {money(totalCollections)}</p><p><strong>Outstanding:</strong> {dues.filter(d=>Number(d.balance_amount||0)>0).length} open installments · {money(totalOutstanding)}</p><p><strong>Allocations:</strong> {allocations.length} allocation ledger entries</p><p><strong>Receipt corrections:</strong> {corrections.length} correction events</p><p><strong>Expenses:</strong> {expenses.length} expense entries</p><p><strong>Bank statement:</strong> {bankRows.length} statement lines</p></div></section>}
     <footer className="accounts-footer">{role} view · Financial access is enforced by Supabase Row Level Security.</footer>
   </main>;
 }
