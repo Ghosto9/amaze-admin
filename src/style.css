@@ -544,3 +544,23 @@ body {
     max-width: 100%;
   }
 }
+
+/* Student attendance dark-theme contrast and selected-date history alignment. */
+html[data-theme="dark"] .student-attendance-workspace h2,
+html[data-theme="dark"] .student-attendance-workspace h3,
+html[data-theme="dark"] .student-attendance-workspace strong,
+html[data-theme="dark"] .student-attendance-roster-toolbar label,
+html[data-theme="dark"] .student-attendance-history > summary,
+html[data-theme="dark"] .student-attendance-history > summary strong,
+html[data-theme="dark"] .student-attendance-filters label {
+  color: var(--amaze-text, #e7edf2);
+}
+html[data-theme="dark"] .student-attendance-workspace p,
+html[data-theme="dark"] .student-attendance-roster-save span,
+html[data-theme="dark"] .student-attendance-history .empty {
+  color: var(--amaze-muted, #a3b1bf);
+}
+html[data-theme="dark"] .student-attendance-history > summary .record-count {
+  color: var(--amaze-text, #e7edf2);
+  background: var(--amaze-surface-raised, #202e3b);
+}
