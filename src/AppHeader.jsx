@@ -31,7 +31,7 @@ export default function AppHeader({ supabase, session, role, activeView, onNavig
   const nav = role === 'admin'
     ? [{ id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard }, { id: 'admin', label: 'Admin', icon: ShieldCheck }, { id: 'accounts', label: 'Accounts', icon: Wallet }]
     : role === 'accounts'
-      ? [{ id: 'accounts-tab:collections', label: 'Collections', icon: Wallet }, { id: 'accounts-tab:expenses', label: 'Expenses', icon: ShieldCheck }]
+      ? []
       : [{ id: 'dashboard', label: 'My workspace', icon: LayoutDashboard }];
 
   return <>
