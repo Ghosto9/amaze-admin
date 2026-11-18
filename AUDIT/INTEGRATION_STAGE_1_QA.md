@@ -129,3 +129,8 @@ Status: IN PROGRESS — no release promotion.
 - Build/unit tests: **PASS**.
 - Known dev-only picomatch advisory: **documented/contained, not remediated**.
 - Integration branch is a clean baseline, but feature integration remains **not started** because existing branches are heavily diverged and have layered base dependencies. Integration must proceed PR-by-PR after diff/merge-base review, not wholesale branch merges.
+
+
+### PR dependency correction
+- PR #18 targets `test/notification-route-coverage`; comparing its source branch `security/update-vite-6.4.6` to that base shows 12 commits ahead and a 4-file change set (dependency workflow, export-validation workflow, package.json, SheetJS export tests).
+- Therefore the current #18/#27 chain is dependent on the notification test branch. The integration sequence must reconstruct or isolate the notification/Accounts prerequisites before dependency PRs are safely applied to the clean candidate. This corrects any earlier simplification that suggested #18 could be integrated first against main.
