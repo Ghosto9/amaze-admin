@@ -473,3 +473,115 @@ html[data-theme="dark"] .student-attendance-roster input,html[data-theme="dark"]
 .student-attendance-history>summary:after{content:"▾";font-size:12px;color:var(--muted,#748296);margin-left:8px}
 .student-attendance-history[open]>summary:after{content:"▴"}
 .student-attendance-history .student-attendance-filter-panel{margin-top:12px}
+
+
+/* Mobile viewport safety: keep horizontal scrolling inside data regions, not the app shell. */
+html, body, #root {
+  width: 100%;
+  max-width: 100%;
+  min-height: 100%;
+}
+body {
+  overflow-x: hidden;
+}
+.app-shell {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
+}
+.app-shell > main,
+.app-shell > section,
+.content,
+.accounts-page,
+.admission-embedded {
+  min-width: 0;
+  max-width: 100%;
+}
+.table-scroll,
+.attendance-table-scroll,
+.accounts-table-wrap,
+.admission-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+@media (max-width: 600px) {
+  .amaze-topbar {
+    gap: 8px;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .amaze-header-actions {
+    flex: 0 0 auto;
+    gap: 5px;
+  }
+  .amaze-role-nav {
+    max-width: 100%;
+    scrollbar-width: thin;
+  }
+  .amaze-role-nav button {
+    flex: 0 0 auto;
+    min-height: 40px;
+  }
+  .page-heading,
+  .student-attendance-section-head {
+    min-width: 0;
+  }
+  .page-heading > div {
+    min-width: 0;
+  }
+  .page-heading .secondary {
+    white-space: normal;
+    text-align: center;
+  }
+  .student-attendance-workspace,
+  .table-card,
+  .accounts-panel,
+  .admission-panel {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
+/* Student attendance dark-theme contrast and selected-date history alignment. */
+html[data-theme="dark"] .student-attendance-workspace h2,
+html[data-theme="dark"] .student-attendance-workspace h3,
+html[data-theme="dark"] .student-attendance-workspace strong,
+html[data-theme="dark"] .student-attendance-roster-toolbar label,
+html[data-theme="dark"] .student-attendance-history > summary,
+html[data-theme="dark"] .student-attendance-history > summary strong,
+html[data-theme="dark"] .student-attendance-filters label {
+  color: var(--amaze-text, #e7edf2);
+}
+html[data-theme="dark"] .student-attendance-workspace p,
+html[data-theme="dark"] .student-attendance-roster-save span,
+html[data-theme="dark"] .student-attendance-history .empty {
+  color: var(--amaze-muted, #a3b1bf);
+}
+html[data-theme="dark"] .student-attendance-history > summary .record-count {
+  color: var(--amaze-text, #e7edf2);
+  background: var(--amaze-surface-raised, #202e3b);
+}
+
+/* Clean student attendance history: summary counts, compact table, no duplicate refresh action. */
+.student-attendance-summary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:14px 0}
+.attendance-summary-card{display:flex;flex-direction:column;gap:6px;padding:13px 15px;border:1px solid var(--border,#dce4eb);border-radius:12px;background:var(--surface,#fff)}
+.attendance-summary-card span{font-size:12px;color:var(--muted,#748296);font-weight:600}
+.attendance-summary-card strong{font-size:22px;color:var(--text,#243342)}
+.attendance-summary-total{border-color:var(--accent,#138866)}
+.student-attendance-table table{min-width:500px}
+.student-attendance-table th,.student-attendance-table td{padding:12px 14px}
+@media(max-width:700px){.student-attendance-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.attendance-summary-card{padding:10px 12px}.attendance-summary-card strong{font-size:20px}.attendance-summary-total{grid-column:1/-1}.student-attendance-table table{min-width:0;width:100%}.student-attendance-table th,.student-attendance-table td{padding:9px 7px;font-size:12px}.student-attendance-table th:first-child,.student-attendance-table td:first-child{white-space:nowrap}}
+html[data-theme="dark"] .attendance-summary-card{background:var(--surface-raised,#1d2b38);border-color:var(--border,#334454)}
+html[data-theme="dark"] .attendance-summary-card span{color:var(--muted,#a5b2bf)}
+html[data-theme="dark"] .attendance-summary-card strong{color:var(--text,#e7edf2)}
+
+/* Simplified daily attendance roster */
+.student-attendance-roster table{min-width:360px;width:100%}
+.student-attendance-roster th,.student-attendance-roster td{padding:12px 10px}
+.attendance-student-code{font-size:12px;color:var(--muted,#78889a);margin-top:3px}
+.attendance-last-record{font-size:12px;color:var(--accent,#16866b);margin-top:5px}
+.student-attendance-roster select{min-width:128px}
+@media(max-width:700px){.student-attendance-roster table{min-width:0;width:100%}.student-attendance-roster th,.student-attendance-roster td{padding:10px 8px}.student-attendance-roster select{min-width:112px;width:100%}}
