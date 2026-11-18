@@ -104,3 +104,28 @@ Status: IN PROGRESS — no release promotion.
 - **Full audit status:** npm audit reports 0 in this run, but the explicit known-advisory detector prevents falsely claiming all dependency risk is cleared.
 - **Reproducibility:** package-lock artifact reviewed but not committed; remains open.
 - **Integration construction:** not yet started. Continue after lockfile/reproducibility gate is addressed and PR #27 is reviewed.
+
+
+## Stage 3 continuation — reproducible install and integration baseline (2026-11-19)
+
+### Lockfile gate — completed
+- Generated `package-lock.json` was inspected against `package.json`: lockfile v3, root package name/version and exact dependency declarations match.
+- Lockfile is committed on `audit/dependency-risk-classification` (file blob SHA `571cc2119bdfc5674f3d0ed14d26368446f81652`).
+- Validation workflow now uses `npm ci --no-audit --no-fund` instead of floating `npm install`, with read-only contents permission; no automatic branch-write step remains.
+- Latest validation run on commit `697a50b432e54dab22fe901523eced077f6a6170` (run 44379988792) completed SUCCESS: exact-lock install, production audit, build, tests, known-picomatch advisory detection, and artifact upload all completed successfully. Production audit is 0 vulnerabilities. Known picomatch advisory remains warning-only because dev-only.
+- Vercel status for PR #27 is SUCCESS.
+- PR #27 remains draft and unmerged.
+
+### Integration baseline construction
+- Created `integration/stage3-release-candidate` from `main` at SHA `3bcb8c5d8659ac9226877ef3b33847c85ba19722`.
+- Verified compare: baseline branch is IDENTICAL to main (0 ahead / 0 behind); no feature or migration commits have been merged into it.
+- Existing integration branches are substantially diverged from main: `integration/amaze-admin-release` (119 ahead / 4 behind), `integration/accounts-release-reconciled` (124 ahead / 4 behind), and `integration/notification-centre-on-accounts` (151 ahead / 4 behind). They share older merge base `36f5de7d373d15df62430f07887a6c208d47b795`. These are not safe to merge wholesale.
+- PR dependency bases are nested across several integration branches: #12 -> `integration/amaze-admin-release`; #15 -> `integration/accounts-release-reconciled`; #17 -> `integration/notification-centre-on-accounts`; #21/#22 -> `integration/notification-centre-on-accounts`; #24 -> `ui/student-attendance-layout-2026-11-18`; #18 -> `test/notification-route-coverage`; #27 -> `security/update-vite-6.4.6`.
+- No existing PR retargeted, merged, or closed. No migrations or production changes performed.
+
+### Stage 3 current decision
+- Dependency reproducibility gate: **PASS**.
+- Production audit gate: **PASS**.
+- Build/unit tests: **PASS**.
+- Known dev-only picomatch advisory: **documented/contained, not remediated**.
+- Integration branch is a clean baseline, but feature integration remains **not started** because existing branches are heavily diverged and have layered base dependencies. Integration must proceed PR-by-PR after diff/merge-base review, not wholesale branch merges.
