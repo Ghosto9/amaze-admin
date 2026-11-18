@@ -131,11 +131,19 @@ function App() {
   }, []);
 
   async function loadRows() {
-    if (!supabase || !session) return;
+    if (!supabase || !session || (!isAdmin && !isStaff)) {
+      setRows([]);
+      return;
+    }
     const query = supabase.from('attendance').select('*').order('clock_in', { ascending: false }).limit(300);
     const { data, error: loadError } = await query;
     if (loadError) setError(loadError.message);
-    else setRows(data ?? []);
+    else {
+      const rowsForActiveRole = isAdmin
+        ? (data ?? [])
+        : (data ?? []).filter(row => row.user_id === session.user.id);
+      setRows(rowsForActiveRole);
+    }
   }
 
 
@@ -195,7 +203,15 @@ function App() {
     else setLeaveRows(data ?? []);
   }
 
-  useEffect(() => { if (isAdmin || isStaff) { loadRows(); loadLeaveRows(); } }, [session, isAdmin, isStaff]);
+  useEffect(() => {
+    if (isAdmin || isStaff) {
+      loadRows();
+      loadLeaveRows();
+    } else {
+      setRows([]);
+      setLeaveRows([]);
+    }
+  }, [session, isAdmin, isStaff]);
   useEffect(() => { if (isAdmin) loadStaffUsers(); }, [session, isAdmin]);
 
   async function signOut() {
@@ -256,6 +272,10 @@ function App() {
   }
 
   async function clockIn() {
+    if (!isAdmin && !isStaff) {
+      setError('Only Admin and Staff accounts can use staff attendance.');
+      return;
+    }
     setError(''); setBusy(true);
     const staffName = session.user.user_metadata?.full_name?.trim() || session.user.app_metadata?.full_name?.trim() || (session.user.email?.toLowerCase() === 'amazejobsinfo@gmail.com' ? 'Dr. Bharathi' : session.user.email);
     const { error: actionError } = await supabase.from('attendance').insert({ user_id: session.user.id, staff_name: staffName });
@@ -265,6 +285,10 @@ function App() {
   }
 
   async function clockOut() {
+    if (!isAdmin && !isStaff) {
+      setError('Only Admin and Staff accounts can use staff attendance.');
+      return;
+    }
     const active = rows.find((row) => row.user_id === session.user.id && !row.clock_out);
     if (!active) return;
     setError(''); setBusy(true);
@@ -457,42 +481,48 @@ function App() {
   const ownActive = Boolean(ownActiveRow);
   const todaysCount = useMemo(() => rows.filter((row) => new Date(row.clock_in).toDateString() === now.toDateString()).length, [rows, now]);
 
-  function exportCsv() {
-    const csv = [
-      ['Staff name', 'Clock in', 'Clock out', 'Total attendance hours'],
+  function exportRows() {
+    const headers = ['Staff name', 'Role', 'Clock in', 'Clock out', 'Total attendance hours'];
+    return [
+      headers,
       ...rows.map((row) => {
         const end = row.clock_out ? new Date(row.clock_out) : now;
         const totalMs = Math.max(0, end.getTime() - new Date(row.clock_in).getTime());
-        return [row.staff_name, time(row.clock_in), time(row.clock_out), durationLabel(totalMs)];
+        const rowRole = row.user_id === session.user.id
+          ? (isAdmin ? 'Admin' : 'Staff')
+          : 'Staff';
+        return [
+          row.staff_name || '',
+          rowRole,
+          excelDateTime(row.clock_in),
+          excelDateTime(row.clock_out),
+          totalMs / 86400000,
+        ];
       }),
-    ].map((line) => line.map(escapeCsv).join(',')).join('\r\n');
+    ];
+  }
+
+  function exportCsv() {
+    const data = exportRows().map((line) => line.map(escapeCsv).join(',')).join('\r\n');
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }));
+    link.href = URL.createObjectURL(new Blob(['\uFEFF' + data], { type: 'text/csv;charset=utf-8' }));
     link.download = `attendance-${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
     URL.revokeObjectURL(link.href);
   }
 
   function exportXlsx() {
-    const headers = ['Staff name', 'Clock in', 'Clock out', 'Total attendance hours'];
-    const data = [
-      headers,
-      ...rows.map((row) => {
-        const end = row.clock_out ? new Date(row.clock_out) : now;
-        const totalMs = Math.max(0, end.getTime() - new Date(row.clock_in).getTime());
-        return [row.staff_name || '', excelDateTime(row.clock_in), excelDateTime(row.clock_out), totalMs / 86400000];
-      }),
-    ];
+    const data = exportRows();
     const worksheet = XLSX.utils.aoa_to_sheet(data);
     for (let r = 1; r < data.length; r += 1) {
-      for (const c of [1, 2]) {
-        const cell = worksheet[XLSX.utils.encode_cell({ r, c })];
+      for (const col of [2, 3]) {
+        const cell = worksheet[XLSX.utils.encode_cell({ r, c: col })];
         if (cell && typeof cell.v === 'number') cell.z = 'dd mmm yyyy, hh:mm:ss';
       }
-      const hoursCell = worksheet[XLSX.utils.encode_cell({ r, c: 3 })];
+      const hoursCell = worksheet[XLSX.utils.encode_cell({ r, c: 4 })];
       if (hoursCell && typeof hoursCell.v === 'number') hoursCell.z = '[h]:mm:ss';
     }
-    worksheet['!cols'] = [{ wch: 22 }, { wch: 24 }, { wch: 24 }, { wch: 24 }];
+    worksheet['!cols'] = [{ wch: 22 }, { wch: 12 }, { wch: 24 }, { wch: 24 }, { wch: 24 }];
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, 'Attendance');
     XLSX.writeFile(workbook, `attendance-${new Date().toISOString().slice(0, 10)}.xlsx`);
@@ -627,7 +657,7 @@ function App() {
           </tr>)}
         </tbody></table></div>
       </section>
-      <section className="table-card attendance-table-card"><div className="table-heading"><div><h2>{isAdmin ? 'Recent team activity' : 'Recent shifts'}</h2><p>{isAdmin ? 'Latest clock-ins from your team' : 'Your latest clock-in and clock-out times'}</p></div><span className="record-count">{rows.length} records</span></div><div className="attendance-table-scroll" role="region" aria-label="Recent team activity; scroll horizontally from the Date column"><table className={`attendance-records ${isAdmin ? 'is-admin' : 'is-staff'}`}><thead><tr>{isAdmin && <><th className="staff-col">STAFF MEMBER</th><th>ROLE</th></>}<th className="date-col">DATE</th><th>CLOCK IN</th><th>CLOCK OUT</th><th>TOTAL ATTENDANCE</th><th>NET WORKING HOURS</th><th>STATUS</th></tr></thead><tbody>{rows.length === 0 ? <tr><td className="empty" colSpan={isAdmin ? 8 : 6}>No attendance records yet.</td></tr> : rows.map((row) => <tr key={row.id}>{isAdmin && <><td className="staff-col"><span className="person"><span className="avatar tiny">{(row.staff_name || '?')[0].toUpperCase()}</span>{row.staff_name}</span></td><td><span className="role-pill">{row.user_id === session.user.id ? 'Admin' : 'Staff'}</span></td></>}<td className="date-col">{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(row.clock_in))}</td><td>{timeOnly(new Date(row.clock_in))}</td><td>{row.clock_out ? timeOnly(new Date(row.clock_out)) : '—'}</td><td>{durationLabel(Math.max(0, (row.clock_out ? new Date(row.clock_out).getTime() : now.getTime()) - new Date(row.clock_in).getTime()))}</td><td className="hours-cell">{durationLabel(workedMilliseconds(row, now))}</td><td><span className={`row-status ${row.clock_out ? 'complete' : 'working'}`}><span />{row.clock_out ? 'Complete' : 'Working'}</span></td></tr>)}</tbody></table></div></section>
+      <section className="table-card attendance-table-card"><div className="table-heading"><div><h2>{isAdmin ? 'Recent team activity' : 'Recent shifts'}</h2><p>{isAdmin ? 'Latest clock-ins from your team' : 'Your latest clock-in and clock-out times'}</p></div><span className="record-count">{rows.length} records</span></div><div className="attendance-table-scroll" role="region" aria-label="Recent team activity; scroll horizontally from the Date column"><table className={`attendance-records ${isAdmin ? 'is-admin' : 'is-staff'}`}><thead><tr>{isAdmin && <><th className="staff-col">STAFF MEMBER</th><th>ROLE</th></>}<th className="date-col">DATE</th><th>CLOCK IN</th><th>CLOCK OUT</th><th>TOTAL ATTENDANCE</th><th>NET WORKING HOURS</th><th>STATUS</th></tr></thead><tbody>{rows.length === 0 ? <tr><td className="empty" colSpan={isAdmin ? 8 : 6}>No attendance records yet.</td></tr> : rows.map((row) => <tr key={row.id}>{isAdmin && <><td className="staff-col"><span className="person"><span className="avatar tiny">{(row.staff_name || '?')[0].toUpperCase()}</span>{row.staff_name}</span></td><td><span className="role-pill">{row.user_id === session.user.id ? (session.user.app_metadata?.role === 'admin' ? 'Admin' : 'Staff') : (staffUsers.find(user => user.id === row.user_id)?.role === 'admin' ? 'Admin' : 'Staff')}</span></td></>}<td className="date-col">{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(row.clock_in))}</td><td>{timeOnly(new Date(row.clock_in))}</td><td>{row.clock_out ? timeOnly(new Date(row.clock_out)) : '—'}</td><td>{durationLabel(Math.max(0, (row.clock_out ? new Date(row.clock_out).getTime() : now.getTime()) - new Date(row.clock_in).getTime()))}</td><td className="hours-cell">{durationLabel(workedMilliseconds(row, now))}</td><td><span className={`row-status ${row.clock_out ? 'complete' : 'working'}`}><span />{row.clock_out ? 'Complete' : 'Working'}</span></td></tr>)}</tbody></table></div></section>
       <p className="privacy-note">Times are saved in your team attendance log.</p>
       </>}
     </section>
