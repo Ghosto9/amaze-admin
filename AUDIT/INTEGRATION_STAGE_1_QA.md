@@ -134,3 +134,9 @@ Status: IN PROGRESS — no release promotion.
 ### PR dependency correction
 - PR #18 targets `test/notification-route-coverage`; comparing its source branch `security/update-vite-6.4.6` to that base shows 12 commits ahead and a 4-file change set (dependency workflow, export-validation workflow, package.json, SheetJS export tests).
 - Therefore the current #18/#27 chain is dependent on the notification test branch. The integration sequence must reconstruct or isolate the notification/Accounts prerequisites before dependency PRs are safely applied to the clean candidate. This corrects any earlier simplification that suggested #18 could be integrated first against main.
+
+
+### Stage 3 integration review finding — PR #24 regression
+- PR #24 removes Student Attendance daily roster marking from PR #22: form/state, date-specific roster loading, status and remarks controls, and bulk upsert/save workflow. It converts the page to history-only.
+- This conflicts with the approved requirement to retain marking/save capability. PR #24 is blocked as-is.
+- A comment was posted to PR #24 requesting preservation of roster/save functionality while applying mobile and theme fixes. Finding is documented in `AUDIT/STAGE3_INTEGRATION_BASELINE.md` on the clean integration candidate.
