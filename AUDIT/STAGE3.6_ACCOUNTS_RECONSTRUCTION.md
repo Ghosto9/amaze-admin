@@ -36,7 +36,7 @@ Supabase project `yoqyqkdvufmymtohkrvt` schema was queried read-only. Relevant l
 - Source fetched and source integrity recorded: **PASS**.
 - Selective module extraction and shell wiring: **implemented**.
 - Live schema column verification: **PASS (read-only)**.
-- Vercel preview build: **PASS** — latest code commit `b6c11192e649db14398c3f3f8fdf489639756c20` deployment `dpl_2uHghyc9xHxGBq2ZTZovFpLTVet7` is `READY`; preview URL returned HTTP 200. Build log confirms Vite production build, 1,642 modules transformed. This confirms build/deployment output, not authenticated UI behavior.
+- Vercel preview build: **PASS** — latest code commit `96ea55b8479dce3893a11ad909fee1045b7e8765` deployment `dpl_AAt2NpYua5W98F14gVUBnWSm7Psg` is `READY`; preview URL returned HTTP 200. Build log confirms Vite production build, 1,642 modules transformed. This confirms build/deployment output, not authenticated UI behavior.
 - npm install reported **2 high-severity dependency vulnerabilities**, an `esbuild@0.25.12` install-script warning, and no committed lockfile. These are separate dependency/reproducibility gates.
 - GitHub Actions tests: **NOT AVAILABLE** on the candidate base (no build workflow found).
 - Dependency reproducibility: **PENDING** — no `package-lock.json` on the candidate base; the preview build succeeded without a committed lockfile.
