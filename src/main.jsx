@@ -638,7 +638,7 @@ function App() {
             <span className="record-count">{studentRows.length} students</span>
           </div>
           <div className="student-attendance-roster-toolbar">
-            <label>Attendance date<input type="date" value={studentAttendanceForm.attendance_date} onChange={async e=>{const date=e.target.value;setStudentAttendanceForm({...studentAttendanceForm,attendance_date:date});await loadAttendanceRoster(date);}} /></label>
+            <label>Attendance date<input type="date" value={studentAttendanceForm.attendance_date} onChange={async e=>{const date=e.target.value;setStudentAttendanceForm({...studentAttendanceForm,attendance_date:date});setAttendanceFromDate(date);setAttendanceToDate(date);await loadAttendanceRoster(date);await loadStudentAttendance(date,date);}} /></label>
             <div className="student-attendance-roster-actions"><button type="button" className="secondary" onClick={()=>setAttendanceRoster(Object.fromEntries(studentRows.map(student=>[student.id,{status:'present',remarks:attendanceRoster[student.id]?.remarks||''}])))}>Mark all present</button><button type="button" className="secondary" onClick={()=>loadAttendanceRoster(studentAttendanceForm.attendance_date)}>Load saved for date</button></div>
           </div>
           {studentRows.length===0 ? <div className="student-attendance-empty">Add students in Student Management before marking attendance.</div> : <>
