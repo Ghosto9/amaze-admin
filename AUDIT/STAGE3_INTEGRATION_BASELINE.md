@@ -42,3 +42,7 @@ PR bases are nested and inconsistent:
 
 ## Branch ancestry clarification
 PR #18 currently targets `test/notification-route-coverage`, and `security/update-vite-6.4.6` is 12 commits ahead of that base (diff currently 4 files: dependency workflow, export workflow, package.json, SheetJS export tests). Therefore PR #18 has an upstream dependency on the notification-test branch. The safe sequence is not simply #18 → #27 on a clean main branch; the prerequisite notification/Accounts chain must be reconstructed or the PR changes isolated into a new clean patch branch after review.
+
+
+## Review finding — PR #24 attendance regression (2026-11-19)
+PR #24's `src/main.jsx` patch removes the daily attendance marking workflow from PR #22: roster state, load-by-date, bulk upsert save, status/remarks inputs, and the save action. It replaces the student attendance page with history-only viewing. This conflicts with the approved requirement that the student attendance workspace retain marking and saving. PR #24 is **blocked for integration as-is**; a review comment was posted requesting that the roster/save workflow be preserved while responsive/theme fixes are applied.
