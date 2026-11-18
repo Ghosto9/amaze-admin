@@ -7,6 +7,7 @@ import './style.css';
 import AdmissionModule from './AdmissionModule.jsx';
 import AccountsModule from './AccountsModule.jsx';
 import NotificationCenter from './NotificationCenter.jsx';
+import AppHeader from './AppHeader.jsx';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -312,6 +313,19 @@ function App() {
     setActiveView(view);
   }
 
+  function navigateSharedHeader(destination) {
+    if (typeof destination !== 'string') return;
+    if (destination.startsWith('/')) { handleNotificationNavigate(destination); return; }
+    if (destination === 'accounts-tab:overview' || destination.startsWith('accounts-tab:')) {
+      setAccountsInitialTab(destination.split(':')[1] || 'overview');
+      navigateTo('accounts');
+      return;
+    }
+    if (isAdmin && ['dashboard','admin','accounts','attendance','staff','student-management','student-attendance','admission'].includes(destination)) navigateTo(destination);
+    else if (isStaff && destination === 'dashboard') navigateTo('dashboard');
+    else if (isAccounts && destination.startsWith('accounts')) handleNotificationNavigate('/accounts?tab=collections');
+  }
+
   function handleNotificationNavigate(actionUrl) {
     if (typeof actionUrl !== 'string') return;
     const [path, query = ''] = actionUrl.split('?');
@@ -488,7 +502,7 @@ function App() {
 
   if (!session) return <main className="login-wrap"><section className="login-card">
     <AmazeBrand />
-    <p className="eyebrow">MANAGEMENT APPLICATION</p><h1>Good day</h1><p className="subhead">Sign in to access your workspace.</p>
+    <h1>Sign in</h1>
     <form onSubmit={signIn}>
       <label>Email<input type="email" autoComplete="username" required value={name} onChange={(event) => setName(event.target.value)} placeholder="you@company.com" /></label>
       <label>Password
@@ -501,15 +515,15 @@ function App() {
       {notice && <p className="message success">{notice}</p>}
       <div className="login-actions"><button type="button" className="forgot-password" onClick={resetPassword} disabled={busy}>Forgot password?</button></div>
       <button className="primary full" disabled={busy}>{busy ? 'Please wait…' : 'Sign in'}</button>
-    </form><p className="login-foot">Use the account credentials provided by your administrator.</p>
-  </section><p className="copyright">Amaze Coding Solutions</p></main>;
+    </form>
+  </section></main>;
 
-  if (isAccounts) return <AccountsModule supabase={supabase} session={session} onBack={signOut} onBackLabel="Sign out" onNotificationNavigate={handleNotificationNavigate} />;
+  if (isAccounts) return <main className="app-shell"><AppHeader supabase={supabase} session={session} role="accounts" activeView="accounts" onNavigate={navigateSharedHeader} onSignOut={signOut} onChangePassword={() => { setError(''); setNotice(''); setShowPasswordPanel(true); }} onRefresh={() => window.location.reload()} /><AccountsModule supabase={supabase} session={session} onBack={signOut} onBackLabel="Sign out" onNotificationNavigate={handleNotificationNavigate} sharedHeader /></main>;
   if (!isAdmin && !isStaff && !isStudent) return <main className="admission-page"><AmazeBrand compact /><h1>Access unavailable</h1><p>Your account does not have an enabled application role. Contact the administrator.</p><button className="admission-quiet" onClick={signOut}>Sign out</button></main>;
   if (isStudent) return <AdmissionModule supabase={supabase} session={session} onSignOut={signOut} />;
 
   return <main className="app-shell">
-    <header className="topbar"><a className="wordmark" href="#" aria-label="Amaze Coding Solutions home"><AmazeBrand compact /></a><div className="user-menu">{session?.user?.id && <NotificationCenter supabase={supabase} currentUserId={session.user.id} onNavigate={handleNotificationNavigate} />} {isAdmin && <button type="button" className={activeView === 'dashboard' ? 'primary' : 'secondary'} onClick={() => navigateTo('dashboard')}>Dashboard</button>}<span className="avatar">{(session.user.user_metadata?.full_name || session.user.email || 'S')[0].toUpperCase()}</span><span className="user-email">{session.user.user_metadata?.full_name || session.user.email}</span><button type="button" className="secondary" onClick={() => { setError(''); setNotice(''); setShowPasswordPanel(v => !v); }}>Change password</button><button type="button" className="icon-button" onClick={signOut} disabled={busy} aria-label="Sign out" title="Sign out">{busy ? <span aria-hidden="true">…</span> : <LogOut size={18} />}</button></div></header>
+    <AppHeader supabase={supabase} session={session} role={isAdmin ? 'admin' : 'staff'} activeView={activeView} onNavigate={navigateSharedHeader} onSignOut={signOut} onChangePassword={() => { setError(''); setNotice(''); setShowPasswordPanel(true); }} onRefresh={() => window.location.reload()} />
     <section className="content">
       {showPasswordPanel && <section className="table-card dashboard-role-panel password-change-panel"><div className="table-heading"><div><h2>Change your password</h2><p>Set a new password for your current login. Minimum 12 characters.</p></div><button type="button" className="secondary" onClick={() => setShowPasswordPanel(false)}>Close</button></div><form className="staff-create-form" onSubmit={changeOwnPassword}><label>New password<input type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={newPassword} onChange={e=>setNewPassword(e.target.value)} /></label><label>Confirm new password<input type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={confirmNewPassword} onChange={e=>setConfirmNewPassword(e.target.value)} /></label><button className="primary" disabled={busy}>{busy ? 'Updating…' : 'Update password'}</button></form></section>}
       {isAdmin && activeView === 'admin' ? <>
@@ -613,7 +627,7 @@ function App() {
           </tr>)}
         </tbody></table></div>
       </section>
-      <section className="table-card attendance-table-card"><div className="table-heading"><div><h2>{isAdmin ? 'Recent team activity' : 'Recent shifts'}</h2><p>{isAdmin ? 'Latest clock-ins from your team' : 'Your latest clock-in and clock-out times'}</p></div><span className="record-count">{rows.length} records</span></div><div className="attendance-table-scroll" role="region" aria-label="Recent team activity; scroll horizontally from the Date column"><table className={`attendance-records ${isAdmin ? 'is-admin' : 'is-staff'}`}><thead><tr>{isAdmin && <><th className="staff-col">STAFF MEMBER</th><th>ROLE</th></>}<th className="date-col">DATE</th><th>CLOCK IN</th><th>CLOCK OUT</th><th>TOTAL ATTENDANCE</th><th>NET WORKING HOURS</th><th>STATUS</th></tr></thead><tbody>{rows.length === 0 ? <tr><td className="empty" colSpan={isAdmin ? 8 : 6}>No attendance records yet.</td></tr> : rows.map((row) => <tr key={row.id}>{isAdmin && <><td className="staff-col"><span className="person"><span className="avatar tiny">{(row.staff_name || '?')[0].toUpperCase()}</span>{row.staff_name}</span></td><td><span className="role-pill">{row.user_id === session.user.id ? 'Admin' : 'Staff'}</span></td></>}<td className="date-col">{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(row.clock_in))}</td><td>{time(row.clock_in)}</td><td>{time(row.clock_out)}</td><td>{durationLabel(Math.max(0, (row.clock_out ? new Date(row.clock_out).getTime() : now.getTime()) - new Date(row.clock_in).getTime()))}</td><td className="hours-cell">{durationLabel(workedMilliseconds(row, now))}</td><td><span className={`row-status ${row.clock_out ? 'complete' : 'working'}`}><span />{row.clock_out ? 'Complete' : 'Working'}</span></td></tr>)}</tbody></table></div></section>
+      <section className="table-card attendance-table-card"><div className="table-heading"><div><h2>{isAdmin ? 'Recent team activity' : 'Recent shifts'}</h2><p>{isAdmin ? 'Latest clock-ins from your team' : 'Your latest clock-in and clock-out times'}</p></div><span className="record-count">{rows.length} records</span></div><div className="attendance-table-scroll" role="region" aria-label="Recent team activity; scroll horizontally from the Date column"><table className={`attendance-records ${isAdmin ? 'is-admin' : 'is-staff'}`}><thead><tr>{isAdmin && <><th className="staff-col">STAFF MEMBER</th><th>ROLE</th></>}<th className="date-col">DATE</th><th>CLOCK IN</th><th>CLOCK OUT</th><th>TOTAL ATTENDANCE</th><th>NET WORKING HOURS</th><th>STATUS</th></tr></thead><tbody>{rows.length === 0 ? <tr><td className="empty" colSpan={isAdmin ? 8 : 6}>No attendance records yet.</td></tr> : rows.map((row) => <tr key={row.id}>{isAdmin && <><td className="staff-col"><span className="person"><span className="avatar tiny">{(row.staff_name || '?')[0].toUpperCase()}</span>{row.staff_name}</span></td><td><span className="role-pill">{row.user_id === session.user.id ? 'Admin' : 'Staff'}</span></td></>}<td className="date-col">{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(row.clock_in))}</td><td>{timeOnly(new Date(row.clock_in))}</td><td>{row.clock_out ? timeOnly(new Date(row.clock_out)) : '—'}</td><td>{durationLabel(Math.max(0, (row.clock_out ? new Date(row.clock_out).getTime() : now.getTime()) - new Date(row.clock_in).getTime()))}</td><td className="hours-cell">{durationLabel(workedMilliseconds(row, now))}</td><td><span className={`row-status ${row.clock_out ? 'complete' : 'working'}`}><span />{row.clock_out ? 'Complete' : 'Working'}</span></td></tr>)}</tbody></table></div></section>
       <p className="privacy-note">Times are saved in your team attendance log.</p>
       </>}
     </section>
