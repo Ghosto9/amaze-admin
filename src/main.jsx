@@ -584,7 +584,6 @@ function App() {
         <section className="table-card dashboard-role-panel student-attendance-workspace">
           <details className="student-attendance-history" open>
             <summary className="student-attendance-record-toolbar"><strong>Attendance history &amp; filters</strong><span className="record-count">{studentAttendanceRows.length} records</span></summary>
-            <summary className="student-attendance-record-toolbar"><strong>Attendance history &amp; filters</strong><span className="record-count">{studentAttendanceRows.length} records</span></summary>
             <div className="student-attendance-filter-panel">
               <div className="student-attendance-filters">
                 <label>From date<input type="date" value={attendanceFromDate} max={attendanceToDate} onChange={e=>setAttendanceFromDate(e.target.value)} /></label>
