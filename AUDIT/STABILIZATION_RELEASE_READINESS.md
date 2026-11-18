@@ -9,7 +9,7 @@ Scope: Read-only audit initially; changes tracked separately. No production prom
 
 ### P0 — Security and data integrity
 - [x] Verify `student_attendance` table privileges and RLS: authenticated has INSERT/SELECT/UPDATE; UPDATE RLS is admin-only. Live grant is present.
-- [ ] Track reproducible migration for attendance grant and verify authenticated Admin upsert -> reload -> history.
+- [x] Track reproducible migration for attendance grant in this branch; live grant already verified. [ ] Verify authenticated Admin upsert -> reload -> history.
 - [ ] Review SECURITY DEFINER view `public.v_accounts_student_reference`. Live options: `security_barrier=true`, `security_invoker=false`; view filters to app_metadata roles admin/accounts and students with admissions. Accounts currently lacks direct SELECT policy on students, so converting to security_invoker requires a carefully scoped column grant + RLS policy or alternative design. Do not change without staging validation.
 - [x] Review SECURITY DEFINER RPC bodies: all four enforce Admin role inside function. `admin_correct_attendance_clock_out` requires reason, checks timestamps and locks row; `admission_allocate_payment` checks positive amount, admission, non-cancelled status, locks rows and verifies installment belongs to admission; `admission_create_with_schedule` validates fees/installments, active course/student and duplicate active admission; `admission_record_receipt_correction` validates Admin, type, reason, JSON and same-admission replacement.
 - [ ] Test RPC edge cases in isolated/staging environment, including cross-admission allocation, duplicate admission, invalid totals and unauthorised roles.
