@@ -247,3 +247,99 @@ html[data-theme="dark"] .login-card .message.error{background:#3a2223;color:#ffc
 .login-card .login-foot{font-size:11px;margin:15px 0 0;line-height:1.45}
 .login-wrap>.copyright{font-size:10px;margin:0}
 @media(max-width:480px){.login-wrap{padding:16px}.login-card{padding:24px 22px}.login-card h1{font-size:23px}}
+
+
+/* Unified premium dashboard surfaces: balanced light and dark themes */
+:root[data-theme="light"]{
+  --amaze-bg:#f4f7fa;
+  --amaze-surface:#ffffff;
+  --amaze-surface-raised:#f9fbfd;
+  --amaze-text:#18283a;
+  --amaze-muted:#718197;
+  --amaze-border:#e1e8ef;
+  --amaze-accent:#087f68;
+  --amaze-soft:#eaf5f1;
+}
+:root[data-theme="dark"]{
+  --amaze-bg:#111a23;
+  --amaze-surface:#1a2632;
+  --amaze-surface-raised:#202e3b;
+  --amaze-text:#e7edf3;
+  --amaze-muted:#a3b1bf;
+  --amaze-border:#344553;
+  --amaze-accent:#45c49a;
+  --amaze-soft:#213c35;
+}
+/* Admin dashboard cards */
+.admin-dashboard-card,.dashboard-role-panel,.dashboard-info-card,
+.stat-card,.attendance-summary .summary-item,.leave-card,.table-card,
+.attendance-table-card,.hero-card,.accounts-panel,.accounts-kpis article{
+  border-color:var(--amaze-border);
+}
+.admin-dashboard-card{background:var(--amaze-surface-raised);color:var(--amaze-text);min-height:174px;padding:21px}
+.dashboard-card-description,.dashboard-card-note{color:var(--amaze-muted)}
+.dashboard-card-icon{background:var(--amaze-soft);color:var(--amaze-accent)}
+.dashboard-card-link{color:var(--amaze-accent)}
+.dashboard-info-card{background:var(--amaze-surface-raised)}
+/* Slightly tighter shared chrome */
+.amaze-topbar{min-height:70px;padding-top:8px;padding-bottom:8px}
+.amaze-topbar-brand img{width:44px;height:44px}
+.amaze-role-nav button{padding:10px 12px}
+.content{padding-top:38px}
+@media(max-width:700px){.admin-dashboard-card{min-height:150px;padding:18px}.content{padding-top:28px}}
+/* Dark theme: shared cards, forms, tables, and module surfaces */
+html[data-theme="dark"] .admin-dashboard-card,
+html[data-theme="dark"] .dashboard-role-panel,
+html[data-theme="dark"] .dashboard-info-card,
+html[data-theme="dark"] .stat-card,
+html[data-theme="dark"] .attendance-summary .summary-item,
+html[data-theme="dark"] .leave-card,
+html[data-theme="dark"] .table-card,
+html[data-theme="dark"] .attendance-table-card,
+html[data-theme="dark"] .hero-card,
+html[data-theme="dark"] .accounts-panel,
+html[data-theme="dark"] .accounts-kpis article{
+  background:var(--amaze-surface);color:var(--amaze-text);border-color:var(--amaze-border);box-shadow:none;
+}
+html[data-theme="dark"] .dashboard-role-panel>h2,
+html[data-theme="dark"] .table-heading h2,
+html[data-theme="dark"] .stat-value,
+html[data-theme="dark"] .dashboard-card-title,
+html[data-theme="dark"] .person,
+html[data-theme="dark"] .hours-cell{color:var(--amaze-text)}
+html[data-theme="dark"] .dashboard-card-description,
+html[data-theme="dark"] .dashboard-card-note,
+html[data-theme="dark"] .stat-label,
+html[data-theme="dark"] .table-heading p,
+html[data-theme="dark"] .dashboard-role-panel>p{color:var(--amaze-muted)}
+html[data-theme="dark"] .dashboard-card-icon,.dark-theme .dashboard-card-icon{background:var(--amaze-soft);color:var(--amaze-accent)}
+html[data-theme="dark"] .dashboard-card-link{color:var(--amaze-accent)}
+html[data-theme="dark"] .dashboard-quick-actions .secondary,
+html[data-theme="dark"] .secondary,
+html[data-theme="dark"] .leave-form input,
+html[data-theme="dark"] .leave-form select,
+html[data-theme="dark"] .staff-create-form input,
+html[data-theme="dark"] input:not(.login-card input),
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea{
+  background:var(--amaze-surface-raised);color:var(--amaze-text);border-color:var(--amaze-border);color-scheme:dark;
+}
+html[data-theme="dark"] input::placeholder,html[data-theme="dark"] textarea::placeholder{color:#98a8b7;opacity:1}
+html[data-theme="dark"] th,
+html[data-theme="dark"] .attendance-records thead th{background:var(--amaze-surface-raised);color:#b3c0cc}
+html[data-theme="dark"] td{color:#c5d0da;border-color:var(--amaze-border)}
+html[data-theme="dark"] .attendance-records.is-admin .staff-col{background:var(--amaze-surface);box-shadow:1px 0 0 var(--amaze-border)}
+html[data-theme="dark"] .attendance-records.is-admin thead .staff-col{background:var(--amaze-surface-raised)}
+html[data-theme="dark"] .record-count{background:var(--amaze-surface-raised);color:var(--amaze-muted)}
+html[data-theme="dark"] .empty,html[data-theme="dark"] .privacy-note{color:var(--amaze-muted)}
+html[data-theme="dark"] .status-pill{background:var(--amaze-surface-raised);color:var(--amaze-accent)}
+html[data-theme="dark"] .stat-icon{background:var(--amaze-soft);color:var(--amaze-accent)}
+html[data-theme="dark"] .leave-status{background:var(--amaze-surface-raised);color:var(--amaze-muted)}
+html[data-theme="dark"] .leave-status.pending{background:#45391f;color:#f0cb77}
+html[data-theme="dark"] .leave-status.approved{background:#1d382c;color:#b8efd0}
+html[data-theme="dark"] .leave-status.rejected{background:#3a2223;color:#ffc5c1}
+html[data-theme="dark"] .review-actions .approve{background:#1d382c;color:#b8efd0}
+html[data-theme="dark"] .review-actions .reject{background:#3a2223;color:#ffc5c1}
+html[data-theme="dark"] .success{background:#1d382c;color:#b8efd0}
+html[data-theme="dark"] .error{background:#3a2223;color:#ffc5c1}
+html[data-theme="dark"] .dashboard-card-note{color:var(--amaze-muted)}
