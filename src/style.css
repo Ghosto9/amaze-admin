@@ -577,3 +577,11 @@ html[data-theme="dark"] .student-attendance-history > summary .record-count {
 html[data-theme="dark"] .attendance-summary-card{background:var(--surface-raised,#1d2b38);border-color:var(--border,#334454)}
 html[data-theme="dark"] .attendance-summary-card span{color:var(--muted,#a5b2bf)}
 html[data-theme="dark"] .attendance-summary-card strong{color:var(--text,#e7edf2)}
+
+/* Simplified daily attendance roster */
+.student-attendance-roster table{min-width:360px;width:100%}
+.student-attendance-roster th,.student-attendance-roster td{padding:12px 10px}
+.attendance-student-code{font-size:12px;color:var(--muted,#78889a);margin-top:3px}
+.attendance-last-record{font-size:12px;color:var(--accent,#16866b);margin-top:5px}
+.student-attendance-roster select{min-width:128px}
+@media(max-width:700px){.student-attendance-roster table{min-width:0;width:100%}.student-attendance-roster th,.student-attendance-roster td{padding:10px 8px}.student-attendance-roster select{min-width:112px;width:100%}}
