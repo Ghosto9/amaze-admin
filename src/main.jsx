@@ -664,11 +664,17 @@ function App() {
               </div>
               <div className="student-attendance-filter-actions">
                 <button type="button" className="primary" disabled={busy || !attendanceFromDate || !attendanceToDate} onClick={()=>loadStudentAttendance(attendanceFromDate,attendanceToDate)}>{busy?'Loading…':'Apply date range'}</button>
-                <button type="button" className="secondary" disabled={busy} onClick={()=>loadStudentAttendance(attendanceFromDate,attendanceToDate)}>{busy?'Loading…':'Refresh records'}</button>
               </div>
             </div>
-            <div className="table-scroll student-attendance-table"><table><thead><tr><th>DATE</th><th>STUDENT CODE</th><th>STUDENT</th><th>STATUS</th><th>REMARKS</th></tr></thead><tbody>
-              {studentAttendanceRows.length===0 ? <tr><td className="empty" colSpan={5}>No attendance records found in this date range.</td></tr> : studentAttendanceRows.map(item=><tr key={item.id}><td>{item.attendance_date}</td><td>{studentRows.find(student=>student.id===item.student_id)?.student_code||'—'}</td><td>{studentRows.find(student=>student.id===item.student_id)?.full_name||'—'}</td><td><span className="student-attendance-status">{item.attendance_status.replace('_',' ')}</span></td><td>{item.remarks||'—'}</td></tr>)}
+            <div className="student-attendance-summary" aria-label="Attendance totals for selected date range">
+              <div className="attendance-summary-card"><span>Present</span><strong>{studentAttendanceRows.filter(row=>row.attendance_status==='present').length}</strong></div>
+              <div className="attendance-summary-card"><span>Absent</span><strong>{studentAttendanceRows.filter(row=>row.attendance_status==='absent').length}</strong></div>
+              <div className="attendance-summary-card"><span>Leave</span><strong>{studentAttendanceRows.filter(row=>row.attendance_status==='leave').length}</strong></div>
+              <div className="attendance-summary-card"><span>Late / Half-day</span><strong>{studentAttendanceRows.filter(row=>['late','half_day'].includes(row.attendance_status)).length}</strong></div>
+              <div className="attendance-summary-card attendance-summary-total"><span>Total recorded</span><strong>{studentAttendanceRows.length}</strong></div>
+            </div>
+            <div className="table-scroll student-attendance-table"><table><thead><tr><th>DATE</th><th>STUDENT</th><th>CODE</th><th>STATUS</th></tr></thead><tbody>
+              {studentAttendanceRows.length===0 ? <tr><td className="empty" colSpan={4}>No attendance records found in this date range.</td></tr> : studentAttendanceRows.map(item=><tr key={item.id}><td>{item.attendance_date}</td><td>{studentRows.find(student=>student.id===item.student_id)?.full_name||'—'}</td><td>{studentRows.find(student=>student.id===item.student_id)?.student_code||'—'}</td><td><span className="student-attendance-status">{item.attendance_status.replace('_',' ')}</span></td></tr>)}
             </tbody></table></div>
           </details>
         </section>
