@@ -343,3 +343,15 @@ html[data-theme="dark"] .review-actions .reject{background:#3a2223;color:#ffc5c1
 html[data-theme="dark"] .success{background:#1d382c;color:#b8efd0}
 html[data-theme="dark"] .error{background:#3a2223;color:#ffc5c1}
 html[data-theme="dark"] .dashboard-card-note{color:var(--amaze-muted)}
+
+/* Attendance table: fit desktop viewport by removing duplicated date from time cells. */
+.attendance-records{width:100%;min-width:900px;table-layout:auto}
+.attendance-records th,.attendance-records td{padding:12px 10px}
+.attendance-records .staff-col{width:155px;min-width:155px;max-width:155px}
+.attendance-records .date-col{width:115px;min-width:115px}
+.attendance-records th:nth-last-child(1),.attendance-records td:nth-last-child(1){min-width:92px}
+.attendance-records th:nth-last-child(2),.attendance-records td:nth-last-child(2){min-width:112px}
+.attendance-records th:nth-last-child(3),.attendance-records td:nth-last-child(3){min-width:112px}
+.attendance-records th:nth-last-child(4),.attendance-records td:nth-last-child(4){min-width:95px}
+@media(max-width:1100px){.attendance-records{min-width:900px}}
+@media(max-width:700px){.attendance-records{min-width:860px}.attendance-records th,.attendance-records td{padding:11px 9px}}
