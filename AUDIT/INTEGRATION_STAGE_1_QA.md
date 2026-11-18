@@ -81,17 +81,26 @@ Status: IN PROGRESS — no release promotion.
 - Branch: `audit/dependency-risk-classification`, created from PR #18 head.
 - Draft PR #27: https://github.com/Ghosto9/amaze-admin/pull/27
 - PR #27 adds a production-only hard gate (`npm audit --omit=dev --audit-level=high`), preserves a full audit report, uploads generated `package-lock.json` as a short-lived artifact, and adds explicit detection for the known picomatch advisory (warning if dev-only; failure if production). It also adds branch/PR workflow triggers.
-- PR #27 is draft and unmerged. The first run (44377082927) verified build, 12/12 tests, production audit 0, full npm audit 0, and lockfile artifact upload. The custom advisory detector was added in a later commit `d07b6ee3e8da4ef6500013ab1561d37e7dcbbb21`; its workflow result has not yet been confirmed. Vercel status for that latest commit is pending at last check.
+- PR #27 is draft and unmerged. The first run (44377082927) verified build, 12/12 tests, production audit 0, full npm audit 0, and lockfile artifact upload. The custom advisory detector was added in commit `d07b6ee3e8da4ef6500013ab1561d37e7dcbbb21`; GitHub Actions run 44377386207 completed successfully, with the custom step emitting the expected warning for dev-only picomatch 4.0.7. Vercel status is success.
 
 ### Stage 3 decision so far
 - No dependency has been downgraded or force-overridden.
 - No unresolved advisory is being labeled fixed.
-- PR #18 remains blocked until production audit evidence, lockfile review, and remediation/classification decisions are complete.
+- Production audit evidence is now clean. PR #18 remains blocked on committing a reproducible lockfile and an explicit risk acceptance/remediation decision for the known development-only picomatch advisory.
 - Integration branch construction has not started; dependency gates must be resolved first.
 
 
 ### Latest Stage 3 status (after lockfile review)
 - Confirmed production dependency audit: **0 vulnerabilities** (CI run 44377082927).
 - Confirmed full npm audit on that generated lock: **0 reported**; however it misses the known picomatch GHSA/CVE, which remains documented as an unresolved dev-only advisory.
-- Lockfile artifact downloaded and inspected; it is not yet committed. The latest workflow commit adds a custom check for the advisory and awaits verifiable CI.
+- Lockfile artifact downloaded and inspected; it is not yet committed. The latest custom advisory check is verified: it correctly emits a warning because picomatch is dev-only, and would fail if the same affected version were production.
 - No merge, integration branch, or deployment.
+
+
+### Stage 3 completion checkpoint
+- **Production dependency audit gate: PASS** (0 HIGH/critical and 0 total reported by `npm audit --omit=dev`).
+- **Build/test gate: PASS** (build succeeds; 12/12 tests pass).
+- **Known advisory handling: PASS for classification**, not remediation: CI reports picomatch 4.0.7 as dev-only warning; no patched version is listed by GitHub Advisory Database.
+- **Full audit status:** npm audit reports 0 in this run, but the explicit known-advisory detector prevents falsely claiming all dependency risk is cleared.
+- **Reproducibility:** package-lock artifact reviewed but not committed; remains open.
+- **Integration construction:** not yet started. Continue after lockfile/reproducibility gate is addressed and PR #27 is reviewed.
