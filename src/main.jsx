@@ -593,6 +593,17 @@ function App() {
   if (!isAdmin && !isStaff && !isStudent) return <main className="admission-page"><AmazeBrand compact /><h1>Access unavailable</h1><p>Your account does not have an enabled application role. Contact the administrator.</p><button className="admission-quiet" onClick={signOut}>Sign out</button></main>;
   if (isStudent) return <AdmissionModule supabase={supabase} session={session} onSignOut={signOut} />;
 
+  // Staff users land on a dedicated workspace instead of the attendance log.
+  if (isStaff) return <main className="app-shell">
+    <AppHeader supabase={supabase} session={session} role="staff" activeView="dashboard" onNavigate={navigateSharedHeader} onSignOut={signOut} onChangePassword={() => { setError(''); setNotice(''); setShowPasswordPanel(true); }} onRefresh={() => window.location.reload()} />
+    <section className="content">
+      {showPasswordPanel && <section className="table-card dashboard-role-panel password-change-panel"><div className="table-heading"><div><h2>Change your password</h2><p>Set a new password for your current login. Minimum 12 characters.</p></div><button type="button" className="secondary" onClick={() => setShowPasswordPanel(false)}>Close</button></div><form className="staff-create-form" onSubmit={changeOwnPassword}><label>New password<input type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={newPassword} onChange={e=>setNewPassword(e.target.value)} /></label><label>Confirm new password<input type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={confirmNewPassword} onChange={e=>setConfirmNewPassword(e.target.value)} /></label><button className="primary" disabled={busy}>{busy ? 'Updating…' : 'Update password'}</button></form></section>}
+      <div className="page-heading"><div><p className="eyebrow">STAFF WORKSPACE</p><h1>Staff Dashboard</h1><p className="subhead">Your attendance, working hours and leave requests.</p></div></div>
+      <section className="table-card dashboard-role-panel"><h2>Welcome to Amaze</h2><p>Use the workspace navigation and your profile menu to manage your attendance, submit leave requests and update your password.</p><div className="dashboard-quick-actions"><button type="button" className="primary" onClick={() => { setError(''); setNotice(''); setActiveView('attendance'); }}>Open attendance &amp; leave</button></div></section>
+      {error && <p className="message error">{error}</p>}{notice && <p className="message success">{notice}</p>}
+    </section>
+  </main>;
+
   return <main className="app-shell">
     <AppHeader supabase={supabase} session={session} role={isAdmin ? 'admin' : 'staff'} activeView={activeView} onNavigate={navigateSharedHeader} onSignOut={signOut} onChangePassword={() => { setError(''); setNotice(''); setShowPasswordPanel(true); }} onRefresh={() => window.location.reload()} />
     <section className="content">
