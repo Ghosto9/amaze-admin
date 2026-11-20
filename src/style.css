@@ -487,3 +487,7 @@ html[data-theme="dark"] .student-attendance-admin-metrics article strong{color:v
 html[data-theme="dark"] .student-attendance-filter-panel .student-attendance-filters select{background:var(--surface,#1b2935);color:var(--text,#e7edf2)}
 @media(max-width:850px){.student-attendance-admin-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.student-attendance-filter-panel .student-attendance-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.student-attendance-admin-metrics{gap:8px}.student-attendance-admin-metrics article{padding:10px}.student-attendance-admin-metrics article strong{font-size:20px}.student-attendance-filter-panel .student-attendance-filters{grid-template-columns:1fr}}
+
+.student-attendance-report-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin:0 0 14px}
+.student-attendance-report-actions button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px}
+@media(max-width:640px){.student-attendance-report-actions{display:grid;grid-template-columns:1fr}.student-attendance-report-actions button{width:100%}}
