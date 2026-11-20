@@ -13,6 +13,33 @@ const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 const supabase = url && key ? createClient(url, key) : null;
 
+function attendanceReportRows(rows) {
+  return (rows || []).map(item => ({ Date: item.attendance_date || '', 'Student Code': item.students?.student_code || '', Student: item.students?.full_name || '', Status: (item.attendance_status || '').replaceAll('_', ' '), 'Check In': item.check_in ? time(item.check_in) : '', 'Check Out': item.check_out ? time(item.check_out) : '', Remarks: item.remarks || '' }));
+}
+function attendanceReportSummary(rows, fromDate, toDate) {
+  const statuses = ['present','absent','late','half_day','leave'];
+  const result = { 'Report period': fromDate + ' to ' + toDate, 'Records included': rows.length, 'Unique students': new Set(rows.map(row => row.student_id).filter(Boolean)).size };
+  statuses.forEach(status => { result[status.replace('_',' ') + ' records'] = rows.filter(row => row.attendance_status === status).length; });
+  result['Other / unclassified'] = rows.filter(row => !statuses.includes(row.attendance_status)).length;
+  return result;
+}
+function safeCsvCell(value) {
+  const text = String(value ?? '');
+  const guarded = /^[\\s]*[=+@-]/.test(text) ? "'" + text : text;
+  return '"' + guarded.replaceAll('"','""') + '"';
+}
+function runAttendanceReportAudit() {
+  const fixture = [
+    { student_id:'s1', attendance_date:'2026-11-01', attendance_status:'present', students:{student_code:'A001',full_name:'Test One'}, remarks:'On time' },
+    { student_id:'s1', attendance_date:'2026-11-02', attendance_status:'absent', students:{student_code:'A001',full_name:'Test One'}, remarks:'' },
+    { student_id:'s2', attendance_date:'2026-11-02', attendance_status:'half_day', students:{student_code:'A002',full_name:'Test Two'}, remarks:'=HYPERLINK("bad")' }
+  ];
+  const summary=attendanceReportSummary(fixture,'2026-11-01','2026-11-02');
+  const detail=attendanceReportRows(fixture);
+  const checks=[['record count',summary['Records included']===3],['unique students',summary['Unique students']===2],['present count',summary['present records']===1],['absent count',summary['absent records']===1],['half-day count',summary['half day records']===1],['detail row count',detail.length===3],['formula-safe CSV cell',safeCsvCell('=1+1').startsWith('"\'=')],['quote escaping',safeCsvCell('A "quoted" remark')==='"A ""quoted"" remark"']];
+  return {passed:checks.filter(([,ok])=>ok).length,total:checks.length,checks};
+}
+
 function AmazeBrand({ compact = false }) {
   return <span className={`amaze-brand ${compact ? 'compact' : ''}`} aria-label="Amaze Coding Solutions">
     <img className="amaze-brand-symbol" src="/amaze-logo-4x.png" alt="Amaze logo" />
@@ -179,6 +206,32 @@ function App() {
     else setStudentRows(data ?? []);
   }
 
+
+  function getFilteredStudentAttendance() {
+    return studentAttendanceRows.filter(item => (!attendanceStudentFilter || item.student_id === attendanceStudentFilter) && (!attendanceStatusFilter || item.attendance_status === attendanceStatusFilter));
+  }
+  function auditStudentAttendanceReport() {
+    const audit=runAttendanceReportAudit();
+    const failed=audit.checks.filter(([,ok])=>!ok);
+    if(failed.length){setError('Excel report audit failed: '+failed.map(([name])=>name).join(', ')+'.');return false;}
+    setError('');setNotice('Excel report audit passed: '+audit.passed+'/'+audit.total+' synthetic-data checks. No live records were changed.');return true;
+  }
+  function exportStudentAttendanceXlsx() {
+    if(!auditStudentAttendanceReport())return;
+    const rows=getFilteredStudentAttendance(), detail=attendanceReportRows(rows), summary=attendanceReportSummary(rows,attendanceFromDate,attendanceToDate);
+    const workbook=XLSX.utils.book_new();
+    const summarySheet=XLSX.utils.aoa_to_sheet([['AMAZE CODING SOLUTIONS','STUDENT ATTENDANCE REPORT'],['Generated at',time(new Date())],...Object.entries(summary),[],['Applied student filter',attendanceStudentFilter?(studentRows.find(student=>student.id===attendanceStudentFilter)?.full_name||attendanceStudentFilter):'All students'],['Applied status filter',attendanceStatusFilter||'All statuses'],['Source','Existing Supabase student_attendance records; read-only export'],['Note','Includes records currently loaded in the dashboard (maximum 1,000 per query).']]);
+    summarySheet['!cols']=[{wch:30},{wch:58}];XLSX.utils.book_append_sheet(workbook,summarySheet,'Summary');
+    const detailSheet=XLSX.utils.json_to_sheet(detail);detailSheet['!cols']=[{wch:14},{wch:18},{wch:28},{wch:18},{wch:24},{wch:24},{wch:42}];XLSX.utils.book_append_sheet(workbook,detailSheet,'Attendance Records');
+    const registerSheet=XLSX.utils.json_to_sheet(studentRows.map(student=>({'Student Code':student.student_code||'','Student Name':student.full_name||'',Phone:student.phone||'',Email:student.email||'','Attendance Records in Report':rows.filter(item=>item.student_id===student.id).length})));registerSheet['!cols']=[{wch:18},{wch:28},{wch:18},{wch:32},{wch:28}];XLSX.utils.book_append_sheet(workbook,registerSheet,'Student Register');
+    XLSX.writeFile(workbook,'amaze-student-attendance-'+attendanceFromDate+'-to-'+attendanceToDate+'.xlsx');setError('');setNotice('Excel report exported: '+rows.length+' attendance records.');
+  }
+  function exportStudentAttendanceCsv() {
+    if(!auditStudentAttendanceReport())return;
+    const rows=getFilteredStudentAttendance(), detail=attendanceReportRows(rows), headers=['Date','Student Code','Student','Status','Check In','Check Out','Remarks'];
+    const csv=[headers,...detail.map(row=>headers.map(header=>row[header]??''))].map(line=>line.map(safeCsvCell).join(',')).join('\\r\\n');
+    const blob=new Blob(['\\uFEFF',csv],{type:'text/csv;charset=utf-8'}), url=URL.createObjectURL(blob), link=document.createElement('a');link.href=url;link.download='amaze-student-attendance-'+attendanceFromDate+'-to-'+attendanceToDate+'.csv';link.click();URL.revokeObjectURL(url);setError('');setNotice('CSV report exported: '+rows.length+' attendance records.');
+  }
   async function loadStudentAttendance(fromDate = attendanceFromDate, toDate = attendanceToDate) {
     if (!supabase || !session || !isAdmin) return;
     if (fromDate && toDate && fromDate > toDate) {
@@ -572,6 +625,7 @@ function App() {
             <article><span>Absent records</span><strong>{studentAttendanceRows.filter(item => item.attendance_status === 'absent').length}</strong></article>
           </div>
           <div className="student-attendance-record-toolbar"><strong>Attendance records</strong><span className="record-count">{studentAttendanceRows.length} records loaded</span></div>
+          <div className="student-attendance-report-actions"><button type="button" className="secondary" onClick={auditStudentAttendanceReport}>Audit Excel report</button><button type="button" className="secondary" onClick={exportStudentAttendanceCsv}>Export CSV</button><button type="button" className="primary" onClick={exportStudentAttendanceXlsx}><ArrowDownToLine size={16}/> Export Excel report (.xlsx)</button></div>
           <div className="student-attendance-filter-panel">
             <div className="student-attendance-filters">
               <label>From date<input type="date" value={attendanceFromDate} max={attendanceToDate} onChange={e=>setAttendanceFromDate(e.target.value)} /></label>
