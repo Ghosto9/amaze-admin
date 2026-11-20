@@ -25,7 +25,7 @@ function attendanceReportSummary(rows, fromDate, toDate) {
 }
 function safeCsvCell(value) {
   const text = String(value ?? '');
-  const guarded = /^[\\s]*[=+@-]/.test(text) ? "'" + text : text;
+  const guarded = /^\s*[=+@-]/.test(text) ? "'" + text : text;
   return '"' + guarded.replaceAll('"','""') + '"';
 }
 function runAttendanceReportAudit() {
