@@ -133,7 +133,7 @@ function App() {
   const [staffUsers, setStaffUsers] = useState([]);
   const [studentRows, setStudentRows] = useState([]);
   const [studentAttendanceRows, setStudentAttendanceRows] = useState([]);
-  const [attendanceFromDate, setAttendanceFromDate] = useState(() => { const date = new Date(); date.setDate(1); return date.toISOString().slice(0, 10); });
+  const [attendanceFromDate, setAttendanceFromDate] = useState(() => { const date = new Date(); date.setDate(date.getDate() - 30); return date.toISOString().slice(0, 10); });
   const [attendanceToDate, setAttendanceToDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [attendanceStudentFilter, setAttendanceStudentFilter] = useState('');
   const [attendanceStatusFilter, setAttendanceStatusFilter] = useState('');
