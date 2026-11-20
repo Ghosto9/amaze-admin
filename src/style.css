@@ -473,3 +473,17 @@ html[data-theme="dark"] .student-attendance-roster input,html[data-theme="dark"]
 .student-attendance-history>summary:after{content:"▾";font-size:12px;color:var(--muted,#748296);margin-left:8px}
 .student-attendance-history[open]>summary:after{content:"▴"}
 .student-attendance-history .student-attendance-filter-panel{margin-top:12px}
+
+
+/* Admin student attendance is a compact, read-only monitoring dashboard. */
+.student-attendance-admin-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:4px 0 20px}
+.student-attendance-admin-metrics article{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border:1px solid var(--border,#dfe5e9);border-radius:10px;background:var(--surface-muted,#f7f9fa)}
+.student-attendance-admin-metrics article span{font-size:11px;color:var(--muted,#748296)}
+.student-attendance-admin-metrics article strong{font-size:22px;line-height:1.2;color:var(--text,#243342);font-variant-numeric:tabular-nums}
+.student-attendance-filter-panel .student-attendance-filters{grid-template-columns:repeat(4,minmax(130px,1fr));width:100%}
+.student-attendance-filter-panel .student-attendance-filters select{height:40px;border:1px solid var(--border,#dfe5e9);border-radius:9px;padding:0 10px;background:var(--surface,#fff);color:var(--text,#243342);font:inherit}
+html[data-theme="dark"] .student-attendance-admin-metrics article{background:var(--surface-muted,#17232d);border-color:var(--border,#344858)}
+html[data-theme="dark"] .student-attendance-admin-metrics article strong{color:var(--text,#e7edf2)}
+html[data-theme="dark"] .student-attendance-filter-panel .student-attendance-filters select{background:var(--surface,#1b2935);color:var(--text,#e7edf2)}
+@media(max-width:850px){.student-attendance-admin-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.student-attendance-filter-panel .student-attendance-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.student-attendance-admin-metrics{gap:8px}.student-attendance-admin-metrics article{padding:10px}.student-attendance-admin-metrics article strong{font-size:20px}.student-attendance-filter-panel .student-attendance-filters{grid-template-columns:1fr}}
