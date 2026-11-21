@@ -13,6 +13,8 @@ const emptySchedule = [{ installment_number: 1, amount_due: '', due_date: '', in
 
 export default function AdmissionModule({ supabase, session, onSignOut, onBackToAdmin, embedded = false }) {
   const isAdmin = session?.user?.app_metadata?.role === 'admin';
+  const isStaff = session?.user?.app_metadata?.role === 'staff';
+  const canManageAdmissions = isAdmin || isStaff;
   const isStudent = session?.user?.app_metadata?.role === 'student';
   const [students, setStudents] = useState([]);
   const [courses, setCourses] = useState([]);
@@ -34,7 +36,7 @@ export default function AdmissionModule({ supabase, session, onSignOut, onBackTo
   const refresh = useCallback(async () => {
     if (!supabase) return;
     setError('');
-    if (isAdmin) {
+    if (canManageAdmissions) {
       const [s, c, a, p, d, l] = await Promise.all([
         supabase.from('students').select('id,student_code,full_name,phone,email').order('full_name').limit(500),
         supabase.from('courses').select('id,course_code,course_name,list_fee,is_active').order('course_name').limit(500),
@@ -58,7 +60,7 @@ export default function AdmissionModule({ supabase, session, onSignOut, onBackTo
       if (firstError) { setError(firstError.message); return; }
       setAdmissions(a.data ?? []); setPayments(p.data ?? []); setDues(d.data ?? []); setAllocations(l.data ?? []);
     }
-  }, [supabase, isAdmin, isStudent]);
+  }, [supabase, isAdmin, isStaff, canManageAdmissions, isStudent]);
 
   useEffect(() => { refresh(); }, [refresh]);
 
@@ -78,7 +80,7 @@ export default function AdmissionModule({ supabase, session, onSignOut, onBackTo
 
   async function addStudent(e) {
     e.preventDefault();
-    if (!isAdmin) return;
+    if (!canManageAdmissions) return;
     const payload = { ...studentForm, phone: studentForm.phone.trim() || null, email: studentForm.email.trim() || null };
     if (await runAction(() => supabase.from('students').insert(payload), 'Student added.')) setStudentForm({ student_code: '', full_name: '', phone: '', email: '' });
   }
@@ -90,7 +92,7 @@ export default function AdmissionModule({ supabase, session, onSignOut, onBackTo
   }
   async function createAdmission(e) {
     e.preventDefault();
-    if (!isAdmin) return;
+    if (!canManageAdmissions) return;
     const fee = Number(admissionForm.course_fee);
     const rows = fee === 0 ? [] : schedule.map((x, i) => ({ installment_number: i + 1, amount_due: Number(x.amount_due), due_date: x.due_date, installment_label: x.installment_label || null }));
     const totalCents = rows.reduce((sum, row) => sum + Math.round(row.amount_due * 100), 0);
@@ -106,7 +108,7 @@ export default function AdmissionModule({ supabase, session, onSignOut, onBackTo
   }
   async function addReceipt(e) {
     e.preventDefault();
-    if (!isAdmin) return;
+    if (!canManageAdmissions) return;
     const admission = admissions.find(x => x.id === receiptForm.admission_id);
     if (!admission) { setError('Choose an admission.'); return; }
     const payload = { ...receiptForm, student_id: admission.student_id, amount_received: Number(receiptForm.amount_received), payment_date: new Date().toISOString() };
@@ -114,7 +116,7 @@ export default function AdmissionModule({ supabase, session, onSignOut, onBackTo
   }
   async function allocate(e) {
     e.preventDefault();
-    if (!isAdmin) return;
+    if (!canManageAdmissions) return;
     if (await runAction(() => supabase.rpc('admission_allocate_payment', { p_payment_id: allocationForm.payment_id, p_fee_due_id: allocationForm.fee_due_id, p_amount: Number(allocationForm.amount) }), 'Payment allocated.')) setAllocationForm({ ...allocationForm, amount: '' });
   }
   async function recordReceiptCorrection(e) {
@@ -248,20 +250,20 @@ export default function AdmissionModule({ supabase, session, onSignOut, onBackTo
     }
   }
 
-  if (!isAdmin && !isStudent) return <main className="admission-page"><AmazeAdmissionBrand /><h1>Admission access unavailable</h1><p>This area is limited to Admin and Student roles.</p><button onClick={onSignOut}>Sign out</button></main>;
+  if (!canManageAdmissions && !isStudent) return <main className="admission-page"><AmazeAdmissionBrand /><h1>Admission access unavailable</h1><p>This area is limited to authorized Admin, Staff and Student roles.</p><button onClick={onSignOut}>Sign out</button></main>;
 
   const myAdmissionIds = new Set(admissions.map(x => x.id));
   const visiblePayments = payments.filter(x => myAdmissionIds.has(x.admission_id));
   const visibleDues = dues.filter(x => myAdmissionIds.has(x.admission_id));
   const visibleAllocations = allocations.filter(x => myAdmissionIds.has(x.admission_id));
   return <main className={embedded ? "admission-embedded" : "admission-page"}>
-    {embedded && isAdmin && <div className="admission-embedded-toolbar"><div><p className="admission-eyebrow">ADMIN CONTROL CENTRE</p><h1>Course, Admission, Fees and Payments</h1><p>Manage student admissions, receipts, fee allocations and reports.</p></div><button type="button" className="admission-quiet" onClick={onBackToAdmin}>Back to Admin Dashboard</button></div>}
-    {!embedded && <header className="admission-header"><div className="admission-title-block"><AmazeAdmissionBrand /><span className="admission-eyebrow">AMAZE ADMISSION</span><h1>{isAdmin ? 'Admission management' : 'My admissions'}</h1><p>{isAdmin ? 'Student, course, fee and receipt records' : 'Your course, fee schedule and receipt history'}</p></div><div className="admission-header-actions">{isAdmin && <nav className="admission-workspace-nav" aria-label="Admin workspaces"><button type="button" className="admission-nav-button" onClick={onDashboard}>Dashboard</button><button type="button" className="admission-nav-button active" aria-current="page">Admission</button><button type="button" className="admission-nav-button" onClick={onAttendance}>Attendance</button></nav>}<button className="admission-quiet" onClick={onSignOut}>Sign out</button></div></header>}
+    {embedded && canManageAdmissions && <div className="admission-embedded-toolbar"><div><p className="admission-eyebrow">ADMIN CONTROL CENTRE</p><h1>Course, Admission, Fees and Payments</h1><p>Manage student admissions, receipts, fee allocations and reports.</p></div><button type="button" className="admission-quiet" onClick={onBackToAdmin}>Back to Admin Dashboard</button></div>}
+    {!embedded && <header className="admission-header"><div className="admission-title-block"><AmazeAdmissionBrand /><span className="admission-eyebrow">AMAZE ADMISSION</span><h1>{canManageAdmissions ? 'Admission management' : 'My admissions'}</h1><p>{canManageAdmissions ? 'Student, course, fee and receipt records' : 'Your course, fee schedule and receipt history'}</p></div><div className="admission-header-actions">{isAdmin && <nav className="admission-workspace-nav" aria-label="Admin workspaces"><button type="button" className="admission-nav-button" onClick={onDashboard}>Dashboard</button><button type="button" className="admission-nav-button active" aria-current="page">Admission</button><button type="button" className="admission-nav-button" onClick={onAttendance}>Attendance</button></nav>}<button className="admission-quiet" onClick={onSignOut}>Sign out</button></div></header>}
     {error && <div className="admission-alert error" role="alert">{error}</div>}{notice && <div className="admission-alert success" role="status">{notice}</div>}
-    {isAdmin ? <>
+    {canManageAdmissions ? <>
       <section className="admission-panel"><h2>Students and courses</h2><div className="admission-grid">
         <form onSubmit={addStudent}><h3>Add student</h3><input required placeholder="Student code" value={studentForm.student_code} onChange={e=>setStudentForm({...studentForm,student_code:e.target.value})}/><input required placeholder="Full name" value={studentForm.full_name} onChange={e=>setStudentForm({...studentForm,full_name:e.target.value})}/><input required placeholder="Phone" value={studentForm.phone} onChange={e=>setStudentForm({...studentForm,phone:e.target.value})}/><input type="email" placeholder="Email" value={studentForm.email} onChange={e=>setStudentForm({...studentForm,email:e.target.value})}/><button disabled={busy}>Save student</button></form>
-        <form onSubmit={addCourse}><h3>Add course</h3><input required placeholder="Course code" value={courseForm.course_code} onChange={e=>setCourseForm({...courseForm,course_code:e.target.value})}/><input required placeholder="Course name" value={courseForm.course_name} onChange={e=>setCourseForm({...courseForm,course_name:e.target.value})}/><input required type="number" min="0" step="0.01" placeholder="List fee" value={courseForm.list_fee} onChange={e=>setCourseForm({...courseForm,list_fee:e.target.value})}/><input type="number" min="1" step="1" placeholder="Duration days" value={courseForm.duration_days} onChange={e=>setCourseForm({...courseForm,duration_days:e.target.value})}/><button disabled={busy}>Save course</button></form>
+        {isAdmin && <form onSubmit={addCourse}><h3>Add course</h3><input required placeholder="Course code" value={courseForm.course_code} onChange={e=>setCourseForm({...courseForm,course_code:e.target.value})}/><input required placeholder="Course name" value={courseForm.course_name} onChange={e=>setCourseForm({...courseForm,course_name:e.target.value})}/><input required type="number" min="0" step="0.01" placeholder="List fee" value={courseForm.list_fee} onChange={e=>setCourseForm({...courseForm,list_fee:e.target.value})}/><input type="number" min="1" step="1" placeholder="Duration days" value={courseForm.duration_days} onChange={e=>setCourseForm({...courseForm,duration_days:e.target.value})}/><button disabled={busy}>Save course</button></form>}
       </div></section>
       <section className="admission-panel"><h2>Create admission</h2><form className="admission-grid" onSubmit={createAdmission}>
         <input required placeholder="Admission number" value={admissionForm.admission_number} onChange={e=>setAdmissionForm({...admissionForm,admission_number:e.target.value})}/>
@@ -274,7 +276,7 @@ export default function AdmissionModule({ supabase, session, onSignOut, onBackTo
       </form></section>
       <section className="admission-panel"><h2>Record receipt and allocate</h2><div className="admission-grid"><form onSubmit={addReceipt}><h3>New receipt</h3><select required value={receiptForm.admission_id} onChange={e=>setReceiptForm({...receiptForm,admission_id:e.target.value})}><option value="">Choose admission</option>{admissions.filter(a=>a.status!=='cancelled').map(a=><option key={a.id} value={a.id}>{a.admission_number}</option>)}</select><input required placeholder="Receipt number" value={receiptForm.receipt_number} onChange={e=>setReceiptForm({...receiptForm,receipt_number:e.target.value})}/><input required type="number" min="0.01" step="0.01" placeholder="Amount received" value={receiptForm.amount_received} onChange={e=>setReceiptForm({...receiptForm,amount_received:e.target.value})}/><select value={receiptForm.payment_mode} onChange={e=>setReceiptForm({...receiptForm,payment_mode:e.target.value})}>{['cash','upi','bank_transfer','card','cheque','other'].map(x=><option key={x}>{x}</option>)}</select><input placeholder="Transaction reference" value={receiptForm.transaction_reference} onChange={e=>setReceiptForm({...receiptForm,transaction_reference:e.target.value})}/><button disabled={busy}>Record receipt</button></form>
         <form onSubmit={allocate}><h3>Allocate receipt</h3><select required value={allocationForm.payment_id} onChange={e=>setAllocationForm({...allocationForm,payment_id:e.target.value})}><option value="">Choose receipt</option>{payments.filter(p=>{const a=admissions.find(x=>x.id===p.admission_id);return a&&a.status!=='cancelled'}).map(p=><option key={p.id} value={p.id}>{p.receipt_number} — {p.amount_received}</option>)}</select><select required value={allocationForm.fee_due_id} onChange={e=>setAllocationForm({...allocationForm,fee_due_id:e.target.value})}><option value="">Choose installment</option>{dues.filter(d=>{const a=admissions.find(x=>x.id===d.admission_id);return a&&a.status!=='cancelled'&&Number(d.balance_amount)>0}).map(d=><option key={d.fee_due_id} value={d.fee_due_id}>{admissions.find(a=>a.id===d.admission_id)?.admission_number} / #{d.installment_number} / balance {d.balance_amount}</option>)}</select><input required type="number" min="0.01" step="0.01" placeholder="Amount" value={allocationForm.amount} onChange={e=>setAllocationForm({...allocationForm,amount:e.target.value})}/><button disabled={busy}>Allocate payment</button></form></div></section>
-      <section className="admission-panel"><h2>Receipt corrections</h2><form className="admission-grid" onSubmit={recordReceiptCorrection}><select required value={correctionForm.payment_id} onChange={e=>setCorrectionForm({...correctionForm,payment_id:e.target.value})}><option value="">Choose original receipt</option>{payments.map(p=><option key={p.id} value={p.id}>{p.receipt_number}</option>)}</select><select value={correctionForm.correction_type} onChange={e=>setCorrectionForm({...correctionForm,correction_type:e.target.value})}><option value="data_correction">Data correction</option><option value="void_evidence">Void evidence</option><option value="refund_evidence">Refund evidence</option></select><input required placeholder="Reason" value={correctionForm.reason} onChange={e=>setCorrectionForm({...correctionForm,reason:e.target.value})}/><input placeholder="Replacement receipt ID (optional)" value={correctionForm.replacement_payment_id} onChange={e=>setCorrectionForm({...correctionForm,replacement_payment_id:e.target.value})}/><textarea aria-label="Correction details JSON" value={correctionForm.details} onChange={e=>setCorrectionForm({...correctionForm,details:e.target.value})}/><button disabled={busy}>Record correction event</button></form><p className="admission-note">This appends an audit event only; it never edits the receipt or records a cash refund.</p></section>
+      {isAdmin && <section className="admission-panel"><h2>Receipt corrections</h2><form className="admission-grid" onSubmit={recordReceiptCorrection}><select required value={correctionForm.payment_id} onChange={e=>setCorrectionForm({...correctionForm,payment_id:e.target.value})}><option value="">Choose original receipt</option>{payments.map(p=><option key={p.id} value={p.id}>{p.receipt_number}</option>)}</select><select value={correctionForm.correction_type} onChange={e=>setCorrectionForm({...correctionForm,correction_type:e.target.value})}><option value="data_correction">Data correction</option><option value="void_evidence">Void evidence</option><option value="refund_evidence">Refund evidence</option></select><input required placeholder="Reason" value={correctionForm.reason} onChange={e=>setCorrectionForm({...correctionForm,reason:e.target.value})}/><input placeholder="Replacement receipt ID (optional)" value={correctionForm.replacement_payment_id} onChange={e=>setCorrectionForm({...correctionForm,replacement_payment_id:e.target.value})}/><textarea aria-label="Correction details JSON" value={correctionForm.details} onChange={e=>setCorrectionForm({...correctionForm,details:e.target.value})}/><button disabled={busy}>Record correction event</button></form><p className="admission-note">This appends an audit event only; it never edits the receipt or records a cash refund.</p></section>
       <section className="admission-panel admission-export-panel"><div className="admission-export-heading"><div><h2>Admissions</h2><p className="admission-note">Export the admission register and fee summary. Excel also includes receipts and payment allocations.</p></div><div className="admission-export-actions"><button type="button" className="admission-quiet" onClick={exportAdmissionCsv}>Export CSV</button><button type="button" className="admission-export-primary" onClick={exportAdmissionWorkbook}>Export Excel (.xlsx)</button></div></div><div className="admission-table-wrap"><table><thead><tr><th>Admission</th><th>Student</th><th>Course</th><th>Course fee</th><th>Status</th></tr></thead><tbody>{admissions.map(a=><tr key={a.id}><td>{a.admission_number}</td><td>{a.students?.full_name||a.student_id}</td><td>{a.courses?.course_name||a.course_id}</td><td>{a.course_fee}</td><td>{a.status}</td></tr>)}</tbody></table></div></section>
        <section className="admission-panel"><h2>Allocation ledger</h2><div className="admission-table-wrap"><table><thead><tr><th>Entry</th><th>Receipt</th><th>Amount</th><th>Created</th></tr></thead><tbody>{allocations.map(x=><tr key={x.id}><td>{x.entry_type}</td><td>{payments.find(p=>p.id===x.payment_id)?.receipt_number||x.payment_id}</td><td>{x.amount_allocated}</td><td>{x.created_at}</td></tr>)}</tbody></table></div></section>
     </> : <>
