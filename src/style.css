@@ -498,6 +498,8 @@ html[data-theme="dark"] .student-attendance-filter-panel .student-attendance-fil
 .student-attendance-table th:nth-child(2),.student-attendance-table td:nth-child(2){width:18%}
 .student-attendance-table th:nth-child(3),.student-attendance-table td:nth-child(3){width:16%}
 .student-attendance-table th:nth-child(4),.student-attendance-table td:nth-child(4){width:14%}
-.student-attendance-table th:nth-child(5),.student-attendance-table td:nth-child(5){width:38%}
+.student-attendance-table th:nth-child(5),.student-attendance-table td:nth-child(5){width:30%}
+.student-attendance-table th:nth-child(6),.student-attendance-table td:nth-child(6){width:8%}
+.student-attendance-table td button{min-height:32px;padding:0 10px;font-size:11px}
 .student-attendance-table td.student-attendance-remarks{white-space:normal;overflow-wrap:anywhere;word-break:normal;line-height:1.45;max-width:0}
 .student-attendance-table th,.student-attendance-table td{vertical-align:top}
