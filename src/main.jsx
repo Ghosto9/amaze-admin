@@ -71,6 +71,27 @@ function timeOnly(value) {
   }).format(value);
 }
 
+function indiaDate(value = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(value).reduce((result, part) => {
+    if (part.type !== 'literal') result[part.type] = part.value;
+    return result;
+  }, {});
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+function indiaTimeInput(value) {
+  if (!value) return '';
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).format(new Date(value));
+}
+
+function indiaDateTimeToIso(dateValue, timeValue) {
+  return dateValue && timeValue ? new Date(`${dateValue}T${timeValue}:00+05:30`).toISOString() : null;
+}
+
 function workedMilliseconds(row, currentTime = new Date()) {
   if (!row) return 0;
   const start = new Date(row.clock_in).getTime();
@@ -133,6 +154,11 @@ function App() {
   const [staffUsers, setStaffUsers] = useState([]);
   const [studentRows, setStudentRows] = useState([]);
   const [studentAttendanceRows, setStudentAttendanceRows] = useState([]);
+  const [studentAttendanceForm, setStudentAttendanceForm] = useState(() => ({
+    student_id: '', attendance_date: indiaDate(), attendance_status: 'present',
+    check_in: '', check_out: '', remarks: '',
+  }));
+  const [editingStudentAttendanceId, setEditingStudentAttendanceId] = useState('');
   const [attendanceFromDate, setAttendanceFromDate] = useState(() => { const date = new Date(); date.setDate(date.getDate() - 30); return date.toISOString().slice(0, 10); });
   const [attendanceToDate, setAttendanceToDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [attendanceStudentFilter, setAttendanceStudentFilter] = useState('');
@@ -232,6 +258,30 @@ function App() {
     const csv=[headers,...detail.map(row=>headers.map(header=>row[header]??''))].map(line=>line.map(safeCsvCell).join(',')).join('\\r\\n');
     const blob=new Blob(['\\uFEFF',csv],{type:'text/csv;charset=utf-8'}), url=URL.createObjectURL(blob), link=document.createElement('a');link.href=url;link.download='amaze-student-attendance-'+attendanceFromDate+'-to-'+attendanceToDate+'.csv';link.click();URL.revokeObjectURL(url);setError('');setNotice('CSV report exported: '+rows.length+' attendance records.');
   }
+  function editStudentAttendance(row) {
+    setStudentAttendanceForm({
+      student_id: row.student_id,
+      attendance_date: row.attendance_date,
+      attendance_status: row.attendance_status || 'present',
+      check_in: indiaTimeInput(row.check_in),
+      check_out: indiaTimeInput(row.check_out),
+      remarks: row.remarks || '',
+    });
+    setEditingStudentAttendanceId(row.id);
+    setError('');
+    setNotice('Editing the selected student attendance record.');
+  }
+
+  function cancelStudentAttendanceEdit() {
+    setEditingStudentAttendanceId('');
+    setStudentAttendanceForm({
+      student_id: '', attendance_date: indiaDate(), attendance_status: 'present',
+      check_in: '', check_out: '', remarks: '',
+    });
+    setError('');
+    setNotice('');
+  }
+
   async function loadStudentAttendance(fromDate = attendanceFromDate, toDate = attendanceToDate) {
     if (!supabase || !session || !isAdmin) return;
     if (fromDate && toDate && fromDate > toDate) {
@@ -248,6 +298,84 @@ function App() {
     setBusy(false);
     if (loadError) setError(loadError.message);
     else { setStudentAttendanceRows(data ?? []); setNotice(`Attendance records loaded for ${fromDate} to ${toDate}.`); }
+  }
+
+  async function saveStudentAttendance(event) {
+    event.preventDefault();
+    if (!isAdmin || !session?.user?.id) {
+      setError('Only Admin can mark or update student attendance.');
+      return;
+    }
+    const form = studentAttendanceForm;
+    if (!form.student_id || !form.attendance_date) {
+      setError('Select a student and attendance date.');
+      return;
+    }
+    if (form.check_out && !form.check_in) {
+      setError('Enter check-in time before entering check-out time.');
+      return;
+    }
+    const checkIn = indiaDateTimeToIso(form.attendance_date, form.check_in);
+    const checkOut = indiaDateTimeToIso(form.attendance_date, form.check_out);
+    if (checkIn && checkOut && new Date(checkOut) < new Date(checkIn)) {
+      setError('Check-out time cannot be earlier than check-in time.');
+      return;
+    }
+
+    setError('');
+    setNotice('');
+    setBusy(true);
+    const { data: existing, error: lookupError } = await supabase.from('student_attendance')
+      .select('id').eq('student_id', form.student_id).eq('attendance_date', form.attendance_date).maybeSingle();
+    if (lookupError) {
+      setBusy(false);
+      setError('Could not check for an existing attendance record: ' + lookupError.message);
+      return;
+    }
+    if (existing && existing.id !== editingStudentAttendanceId) {
+      setBusy(false);
+      setError('A record already exists for this student and date. Use Edit in the attendance table to update it.');
+      return;
+    }
+    if (editingStudentAttendanceId && (!existing || existing.id !== editingStudentAttendanceId)) {
+      setBusy(false);
+      setError('The record being edited could not be verified. Refresh the attendance list and try again.');
+      return;
+    }
+
+    const payload = {
+      student_id: form.student_id,
+      attendance_date: form.attendance_date,
+      attendance_status: form.attendance_status,
+      check_in: checkIn,
+      check_out: checkOut,
+      remarks: form.remarks.trim() || null,
+      marked_by: session.user.id,
+      updated_at: new Date().toISOString(),
+    };
+    const saveQuery = editingStudentAttendanceId
+      ? supabase.from('student_attendance').update(payload).eq('id', editingStudentAttendanceId)
+      : supabase.from('student_attendance').insert(payload);
+    const { data: saved, error: saveError } = await saveQuery.select('id').maybeSingle();
+    setBusy(false);
+    if (saveError) {
+      setError('Could not save student attendance: ' + saveError.message);
+      return;
+    }
+    if (!saved?.id) {
+      setError('The database did not confirm the attendance save. Refresh and verify before retrying.');
+      return;
+    }
+
+    const savedDate = form.attendance_date;
+    const savedStudent = form.student_id;
+    setEditingStudentAttendanceId('');
+    setStudentAttendanceForm({ ...form, check_in: form.check_in, check_out: form.check_out });
+    setAttendanceFromDate(savedDate);
+    setAttendanceToDate(savedDate);
+    setAttendanceStudentFilter(savedStudent);
+    await loadStudentAttendance(savedDate, savedDate);
+    setNotice('Student attendance saved successfully. The student portal will show this record.');
   }
 
   useEffect(() => {
@@ -635,9 +763,20 @@ function App() {
           </tbody></table></div>
         </section>
       </> : isAdmin && activeView === 'student-attendance' ? <>
-        <div className="page-heading"><div><p className="eyebrow">ADMIN CONTROL CENTRE · READ ONLY</p><h1>Student Attendance Dashboard</h1><p className="subhead">Monitor attendance entries recorded by staff. Admin cannot mark or edit attendance here.</p></div><button className="secondary" onClick={() => navigateTo('admin')}>Back to Admin Dashboard</button></div>
+        <div className="page-heading"><div><p className="eyebrow">ADMIN CONTROL CENTRE · ADMIN-ONLY ENTRY</p><h1>Student Attendance Dashboard</h1><p className="subhead">Admin can mark and update student attendance. Other roles cannot create or change these records.</p></div><button className="secondary" onClick={() => navigateTo('admin')}>Back to Admin Dashboard</button></div>
         {error && <p className="message error">{error}</p>}{notice && <p className="message success">{notice}</p>}
         <section className="table-card dashboard-role-panel student-attendance-workspace">
+          <div className="student-attendance-section-head"><div><span className="section-kicker">ADMIN-ONLY ENTRY</span><h2>{editingStudentAttendanceId ? 'Update student attendance' : 'Mark student attendance'}</h2><p>One record per student per date. Saving an existing date requires selecting Edit from the records table.</p></div><span className="record-count">{studentRows.length} students in register</span></div>
+          <form className="student-attendance-form" onSubmit={saveStudentAttendance}>
+            <label>Student<select required value={studentAttendanceForm.student_id} onChange={e=>setStudentAttendanceForm({...studentAttendanceForm,student_id:e.target.value})}><option value="">Choose student</option>{studentRows.map(student=><option key={student.id} value={student.id}>{student.student_code} — {student.full_name}</option>)}</select></label>
+            <label>Attendance date<input required type="date" value={studentAttendanceForm.attendance_date} onChange={e=>setStudentAttendanceForm({...studentAttendanceForm,attendance_date:e.target.value})}/></label>
+            <label>Status<select required value={studentAttendanceForm.attendance_status} onChange={e=>setStudentAttendanceForm({...studentAttendanceForm,attendance_status:e.target.value})}>{['present','absent','late','half_day','leave'].map(status=><option key={status} value={status}>{status.replace('_',' ')}</option>)}</select></label>
+            <label>Check-in time (optional)<input type="time" value={studentAttendanceForm.check_in} onChange={e=>setStudentAttendanceForm({...studentAttendanceForm,check_in:e.target.value})}/></label>
+            <label>Check-out time (optional)<input type="time" value={studentAttendanceForm.check_out} onChange={e=>setStudentAttendanceForm({...studentAttendanceForm,check_out:e.target.value})}/></label>
+            <label className="student-field-remarks">Remarks (optional)<input type="text" maxLength={500} value={studentAttendanceForm.remarks} onChange={e=>setStudentAttendanceForm({...studentAttendanceForm,remarks:e.target.value})} placeholder="Add a note if required"/></label>
+            <div className="student-attendance-submit"><button type="submit" className="primary" disabled={busy || !studentAttendanceForm.student_id || !studentAttendanceForm.attendance_date}>{busy ? 'Saving…' : editingStudentAttendanceId ? 'Update attendance' : 'Save attendance'}</button>{editingStudentAttendanceId && <button type="button" className="secondary" onClick={cancelStudentAttendanceEdit}>Cancel edit</button>}</div>
+          </form>
+          <div className="student-attendance-divider"/>
           <div className="student-attendance-section-head"><div><span className="section-kicker">ATTENDANCE OVERVIEW</span><h2>Student attendance summary</h2><p>Summary reflects the currently loaded date range.</p></div><span className="record-count">{studentRows.length} students in register</span></div>
           <div className="student-attendance-admin-metrics">
             <article><span>Students</span><strong>{studentRows.length}</strong></article>
@@ -656,10 +795,10 @@ function App() {
             </div>
             <div className="student-attendance-filter-actions"><button type="button" className="primary" disabled={busy || !attendanceFromDate || !attendanceToDate} onClick={()=>loadStudentAttendance(attendanceFromDate,attendanceToDate)}>{busy?'Loading…':'Apply date range'}</button><button type="button" className="secondary" disabled={busy} onClick={()=>loadStudentAttendance(attendanceFromDate,attendanceToDate)}>{busy?'Loading…':'Refresh'}</button></div>
           </div>
-          <div className="table-scroll student-attendance-table"><table><thead><tr><th>DATE</th><th>STUDENT CODE</th><th>STUDENT</th><th>STATUS</th><th>REMARKS</th></tr></thead><tbody>
-            {studentAttendanceRows.filter(item => (!attendanceStudentFilter || item.student_id === attendanceStudentFilter) && (!attendanceStatusFilter || item.attendance_status === attendanceStatusFilter)).length===0 ? <tr><td className="empty" colSpan={5}>No attendance records match the selected filters.</td></tr> : studentAttendanceRows.filter(item => (!attendanceStudentFilter || item.student_id === attendanceStudentFilter) && (!attendanceStatusFilter || item.attendance_status === attendanceStatusFilter)).map(item=><tr key={item.id}><td>{item.attendance_date}</td><td>{item.students?.student_code||'—'}</td><td>{item.students?.full_name||'—'}</td><td><span className="student-attendance-status">{(item.attendance_status||'').replace('_',' ')}</span></td><td className="student-attendance-remarks">{item.remarks||'—'}</td></tr>)}
+          <div className="table-scroll student-attendance-table"><table><thead><tr><th>DATE</th><th>STUDENT CODE</th><th>STUDENT</th><th>STATUS</th><th>REMARKS</th><th>ACTION</th></tr></thead><tbody>
+            {studentAttendanceRows.filter(item => (!attendanceStudentFilter || item.student_id === attendanceStudentFilter) && (!attendanceStatusFilter || item.attendance_status === attendanceStatusFilter)).length===0 ? <tr><td className="empty" colSpan={6}>No attendance records match the selected filters.</td></tr> : studentAttendanceRows.filter(item => (!attendanceStudentFilter || item.student_id === attendanceStudentFilter) && (!attendanceStatusFilter || item.attendance_status === attendanceStatusFilter)).map(item=><tr key={item.id}><td>{item.attendance_date}</td><td>{item.students?.student_code||'—'}</td><td>{item.students?.full_name||'—'}</td><td><span className="student-attendance-status">{(item.attendance_status||'').replace('_',' ')}</span></td><td className="student-attendance-remarks">{item.remarks||'—'}</td><td><button type="button" className="secondary" onClick={()=>editStudentAttendance(item)}>Edit</button></td></tr>)}
           </tbody></table></div>
-          <p className="privacy-note">Read-only view. Attendance entries are recorded through the authorized staff workflow.</p>
+          <p className="privacy-note">Only Admin can create or update student attendance. Students can read their own linked records; Staff and Accounts cannot mark or edit student attendance.</p>
         </section>
       </> : isAdmin && activeView === 'admission' ? <AdmissionModule supabase={supabase} session={session} onSignOut={signOut} onBackToAdmin={() => navigateTo('admin')} embedded /> : isAdmin && activeView === 'accounts' ? <AccountsModule supabase={supabase} session={session} onBack={() => navigateTo('dashboard')} onBackLabel="Back to launcher" initialTab={accountsInitialTab} /> : isAdmin && activeView === 'student' ? <>
         <div className="page-heading"><div><p className="eyebrow">ADMIN VIEW · STUDENT ROLE</p><h1>Student Dashboard</h1><p className="subhead">Student dashboard entry point for administrative review.</p></div><button className="secondary" onClick={() => navigateTo('dashboard')}>Back to launcher</button></div>
