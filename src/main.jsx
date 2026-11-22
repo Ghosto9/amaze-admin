@@ -18,7 +18,7 @@ function attendanceReportRows(rows) {
 }
 function attendanceReportSummary(rows, fromDate, toDate) {
   const statuses = ['present','absent','late','half_day','leave'];
-  const result = { 'Report period': fromDate + ' to ' + toDate, 'Records included': rows.length, 'Unique students': new Set(rows.map(row => row.student_id).filter(Boolean)).size };
+  const result = { 'Report period': (fromDate || 'All historical records') + ' to ' + (toDate || 'Present'), 'Records included': rows.length, 'Unique students': new Set(rows.map(row => row.student_id).filter(Boolean)).size };
   statuses.forEach(status => { result[status.replace('_',' ') + ' records'] = rows.filter(row => row.attendance_status === status).length; });
   result['Other / unclassified'] = rows.filter(row => !statuses.includes(row.attendance_status)).length;
   return result;
@@ -159,7 +159,8 @@ function App() {
     check_in: '', check_out: '', remarks: '',
   }));
   const [editingStudentAttendanceId, setEditingStudentAttendanceId] = useState('');
-  const [attendanceFromDate, setAttendanceFromDate] = useState(() => indiaDate(new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)));
+  // Blank From date means all historical records; To date defaults to today (IST).
+  const [attendanceFromDate, setAttendanceFromDate] = useState('');
   const [attendanceToDate, setAttendanceToDate] = useState(() => indiaDate());
   const [attendanceStudentFilter, setAttendanceStudentFilter] = useState('');
   const [attendanceStatusFilter, setAttendanceStatusFilter] = useState('');
@@ -290,10 +291,11 @@ function App() {
     }
     setError('');
     setBusy(true);
-    const { data, error: loadError } = await supabase.from('student_attendance')
-      .select('id,student_id,attendance_date,check_in,check_out,attendance_status,remarks,students(full_name,student_code)')
-      .gte('attendance_date', fromDate)
-      .lte('attendance_date', toDate)
+    let attendanceQuery = supabase.from('student_attendance')
+      .select('id,student_id,attendance_date,check_in,check_out,attendance_status,remarks,students(full_name,student_code)');
+    if (fromDate) attendanceQuery = attendanceQuery.gte('attendance_date', fromDate);
+    if (toDate) attendanceQuery = attendanceQuery.lte('attendance_date', toDate);
+    const { data, error: loadError } = await attendanceQuery
       .order('attendance_date', { ascending: false }).limit(1000);
     setBusy(false);
     if (loadError) setError(loadError.message);
@@ -788,12 +790,12 @@ function App() {
           <div className="student-attendance-report-actions"><button type="button" className="secondary" onClick={auditStudentAttendanceReport}>Audit Excel report</button><button type="button" className="secondary" onClick={exportStudentAttendanceCsv}>Export CSV</button><button type="button" className="primary" onClick={exportStudentAttendanceXlsx}><ArrowDownToLine size={16}/> Export Excel report (.xlsx)</button></div>
           <div className="student-attendance-filter-panel">
             <div className="student-attendance-filters">
-              <label>From date<input type="date" value={attendanceFromDate} max={attendanceToDate} onChange={e=>setAttendanceFromDate(e.target.value)} /></label>
+              <label>From date (optional)<input type="date" value={attendanceFromDate} max={attendanceToDate} onChange={e=>setAttendanceFromDate(e.target.value)} /></label>
               <label>To date<input type="date" value={attendanceToDate} min={attendanceFromDate} onChange={e=>setAttendanceToDate(e.target.value)} /></label>
               <label>Student<select value={attendanceStudentFilter} onChange={e=>setAttendanceStudentFilter(e.target.value)}><option value="">All students</option>{studentRows.map(student=><option key={student.id} value={student.id}>{student.full_name} · {student.student_code}</option>)}</select></label>
               <label>Status<select value={attendanceStatusFilter} onChange={e=>setAttendanceStatusFilter(e.target.value)}><option value="">All statuses</option>{['present','absent','late','half_day','leave'].map(status=><option key={status} value={status}>{status.replace('_',' ')}</option>)}</select></label>
             </div>
-            <div className="student-attendance-filter-actions"><button type="button" className="primary" disabled={busy || !attendanceFromDate || !attendanceToDate} onClick={()=>loadStudentAttendance(attendanceFromDate,attendanceToDate)}>{busy?'Loading…':'Apply date range'}</button><button type="button" className="secondary" disabled={busy} onClick={()=>loadStudentAttendance(attendanceFromDate,attendanceToDate)}>{busy?'Loading…':'Refresh'}</button></div>
+            <div className="student-attendance-filter-actions"><button type="button" className="primary" disabled={busy || !attendanceToDate} onClick={()=>loadStudentAttendance(attendanceFromDate,attendanceToDate)}>{busy?'Loading…':'Apply date range'}</button><button type="button" className="secondary" disabled={busy} onClick={()=>loadStudentAttendance(attendanceFromDate,attendanceToDate)}>{busy?'Loading…':'Refresh'}</button></div>
           </div>
           <div className="table-scroll student-attendance-table"><table><thead><tr><th>DATE</th><th>STUDENT CODE</th><th>STUDENT</th><th>STATUS</th><th>REMARKS</th><th>ACTION</th></tr></thead><tbody>
             {studentAttendanceRows.filter(item => (!attendanceStudentFilter || item.student_id === attendanceStudentFilter) && (!attendanceStatusFilter || item.attendance_status === attendanceStatusFilter)).length===0 ? <tr><td className="empty" colSpan={6}>No attendance records match the selected filters.</td></tr> : studentAttendanceRows.filter(item => (!attendanceStudentFilter || item.student_id === attendanceStudentFilter) && (!attendanceStatusFilter || item.attendance_status === attendanceStatusFilter)).map(item=><tr key={item.id}><td>{item.attendance_date}</td><td>{item.students?.student_code||'—'}</td><td>{item.students?.full_name||'—'}</td><td><span className="student-attendance-status">{(item.attendance_status||'').replace('_',' ')}</span></td><td className="student-attendance-remarks">{item.remarks||'—'}</td><td><button type="button" className="secondary" onClick={()=>editStudentAttendance(item)}>Edit</button></td></tr>)}
