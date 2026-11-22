@@ -1,7 +1,6 @@
 -- Amaze Admin: central archive ledger.
--- This migration is intentionally prepared on the isolated Git branch only.
--- It does not archive, update, or delete any existing application rows.
--- Application workflows must write a snapshot here before hiding a source record.
+-- Prepared on the isolated Git branch only; NOT applied to Supabase.
+-- This migration does not modify or delete existing application rows.
 create table if not exists public.archived_records (
   id uuid primary key default gen_random_uuid(),
   source_table text not null check (
@@ -39,7 +38,9 @@ create index if not exists archived_records_source_lookup
 alter table public.archived_records enable row level security;
 
 revoke all on public.archived_records from anon, authenticated;
-grant select, insert, update on public.archived_records to authenticated;
+grant select, insert on public.archived_records to authenticated;
+-- Admin may only mark a record as restored; original snapshot and archive metadata stay immutable.
+grant update (restored_by, restored_at) on public.archived_records to authenticated;
 
 create policy archived_records_admin_select
   on public.archived_records
@@ -59,8 +60,15 @@ create policy archived_records_admin_insert
 create policy archived_records_admin_update
   on public.archived_records
   for update to authenticated
-  using ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin')
-  with check ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
+  using (
+    (auth.jwt() -> 'app_metadata' ->> 'role') = 'admin'
+    and restored_at is null
+  )
+  with check (
+    (auth.jwt() -> 'app_metadata' ->> 'role') = 'admin'
+    and restored_by = auth.uid()
+    and restored_at is not null
+  );
 
 comment on table public.archived_records is
   'Admin-only archive ledger. Stores snapshots and recovery metadata; source records are not physically deleted by this table.';
