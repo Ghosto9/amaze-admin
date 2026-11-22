@@ -16,7 +16,9 @@ export default function AdmissionModule({ supabase, session, onSignOut, onBackTo
   const isStaff = session?.user?.app_metadata?.role === 'staff';
   const canManageAdmissions = isAdmin || isStaff;
   const isStudent = session?.user?.app_metadata?.role === 'student';
-  const [students, setStudents] = useState([]);\n  const [staffOptions, setStaffOptions] = useState([]);\n  const [assignedStaffId, setAssignedStaffId] = useState('');
+  const [students, setStudents] = useState([]);
+  const [staffOptions, setStaffOptions] = useState([]);
+  const [assignedStaffId, setAssignedStaffId] = useState('');
   const [courses, setCourses] = useState([]);
   const [admissions, setAdmissions] = useState([]);
   const [payments, setPayments] = useState([]);
