@@ -23,6 +23,9 @@ create unique index if not exists student_responsibility_one_active_assignment
 
 create index if not exists student_responsibility_staff_history_idx
   on public.student_responsibility_assignments(staff_user_id, assigned_at desc);
+create index if not exists student_responsibility_assigned_by_idx
+  on public.student_responsibility_assignments(assigned_by);
+create index if not exists students_created_by_idx on public.students(created_by);
 
 alter table public.student_responsibility_assignments enable row level security;
 revoke all on public.student_responsibility_assignments from anon, authenticated;
@@ -33,7 +36,7 @@ drop policy if exists admin_read_student_responsibility_history
 create policy admin_read_student_responsibility_history
   on public.student_responsibility_assignments
   for select to authenticated
-  using ((select auth.jwt()->'app_metadata'->>'role') = 'admin');
+  using (((select auth.jwt())->'app_metadata'->>'role') = 'admin');
 
 create or replace function public.admin_list_active_staff()
 returns table(user_id uuid, email text, display_name text)
