@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Bell, Settings, ChevronDown, LogOut, KeyRound, Sun, Moon, Monitor, LayoutDashboard, Wallet, Users, X, RefreshCw, ShieldCheck } from 'lucide-react';
+import { Bell, Settings, ChevronDown, LogOut, KeyRound, Sun, Moon, Monitor, LayoutDashboard, Wallet, Users, GraduationCap, X, RefreshCw, ShieldCheck } from 'lucide-react';
 import NotificationCenter from './NotificationCenter.jsx';
 
 export default function AppHeader({ supabase, session, role, activeView, onNavigate, onSignOut, onChangePassword, onRefresh }) {
@@ -32,7 +32,7 @@ export default function AppHeader({ supabase, session, role, activeView, onNavig
     ? [{ id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard }, { id: 'admin', label: 'Admin', icon: ShieldCheck }, { id: 'accounts', label: 'Accounts', icon: Wallet }]
     : role === 'accounts'
       ? [{ id: 'accounts', label: 'Accounts', icon: Wallet }, { id: 'attendance', label: 'My Attendance & Leave', icon: Users }]
-      : [{ id: 'dashboard', label: 'My workspace', icon: LayoutDashboard }, { id: 'attendance', label: 'Attendance & Leave', icon: Users }];
+      : [{ id: 'dashboard', label: 'My workspace', icon: LayoutDashboard }, { id: 'admission', label: 'Student Admissions', icon: GraduationCap }, { id: 'attendance', label: 'Attendance & Leave', icon: Users }];
 
   return <>
     <header className="amaze-topbar">
