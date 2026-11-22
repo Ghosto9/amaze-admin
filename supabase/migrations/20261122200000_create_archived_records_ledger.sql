@@ -85,6 +85,12 @@ begin
     raise exception 'Archive reason is required';
   end if;
 
+  execute format('select to_jsonb(t) from public.%I t where id = $1 for update', p_source_table)
+    into v_snapshot using p_source_record_id;
+  if v_snapshot is null then
+    raise exception 'Record not found or already archived';
+  end if;
+
   if p_source_table = 'students' then
     if exists (select 1 from public.students s where s.id=p_source_record_id and s.auth_user_id is not null)
        or exists (select 1 from public.admissions a where a.student_id=p_source_record_id)
@@ -100,12 +106,6 @@ begin
     if exists (select 1 from public.attendance_corrections ac where ac.attendance_id=p_source_record_id) then
       raise exception 'Attendance has correction history and cannot be archived.';
     end if;
-  end if;
-
-  execute format('select to_jsonb(t) from public.%I t where id = $1 for update', p_source_table)
-    into v_snapshot using p_source_record_id;
-  if v_snapshot is null then
-    raise exception 'Record not found or already archived';
   end if;
 
   insert into public.archived_records
