@@ -22,6 +22,7 @@ export default function AdmissionModule({ supabase, session, onSignOut, onBackTo
   const [payments, setPayments] = useState([]);
   const [dues, setDues] = useState([]);
   const [allocations, setAllocations] = useState([]);
+  const [studentAttendanceRows, setStudentAttendanceRows] = useState([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -50,15 +51,18 @@ export default function AdmissionModule({ supabase, session, onSignOut, onBackTo
       setStudents(s.data ?? []); setCourses(c.data ?? []); setAdmissions(a.data ?? []);
       setPayments(p.data ?? []); setDues(d.data ?? []); setAllocations(l.data ?? []);
     } else if (isStudent) {
-      const [a,p,d,l] = await Promise.all([
+      const [a,p,d,l,attendance] = await Promise.all([
         supabase.from('admissions').select('id,admission_number,admission_date,course_fee,status,expected_end_date,students(full_name,student_code),courses(course_name,course_code)').order('admission_date', { ascending: false }),
         supabase.from('payments').select('id,receipt_number,admission_id,amount_received,payment_date,payment_mode,remarks').order('payment_date', { ascending: false }),
         supabase.from('v_fee_due_balances').select('*'),
         supabase.from('payment_allocations').select('id,payment_id,fee_due_id,admission_id,entry_type,amount_allocated,created_at').order('created_at', { ascending: false }),
+        // RLS restricts this query to attendance rows belonging to the signed-in student.
+        supabase.from('student_attendance').select('id,attendance_date,check_in,check_out,attendance_status,remarks').order('attendance_date', { ascending: false }).limit(500),
       ]);
-      const firstError = [a,p,d,l].find(x => x.error)?.error;
+      const firstError = [a,p,d,l,attendance].find(x => x.error)?.error;
       if (firstError) { setError(firstError.message); return; }
       setAdmissions(a.data ?? []); setPayments(p.data ?? []); setDues(d.data ?? []); setAllocations(l.data ?? []);
+      setStudentAttendanceRows(attendance.data ?? []);
     }
   }, [supabase, isAdmin, isStaff, canManageAdmissions, isStudent]);
 
@@ -281,6 +285,26 @@ export default function AdmissionModule({ supabase, session, onSignOut, onBackTo
        <section className="admission-panel"><h2>Allocation ledger</h2><div className="admission-table-wrap"><table><thead><tr><th>Entry</th><th>Receipt</th><th>Amount</th><th>Created</th></tr></thead><tbody>{allocations.map(x=><tr key={x.id}><td>{x.entry_type}</td><td>{payments.find(p=>p.id===x.payment_id)?.receipt_number||x.payment_id}</td><td>{x.amount_allocated}</td><td>{x.created_at}</td></tr>)}</tbody></table></div></section>
     </> : <>
       <section className="admission-panel"><h2>Admission history</h2><div className="admission-table-wrap"><table><thead><tr><th>Admission</th><th>Course</th><th>Date</th><th>Course fee</th><th>Status</th></tr></thead><tbody>{admissions.map(a=><tr key={a.id}><td>{a.admission_number}</td><td>{a.courses?.course_name||'—'}</td><td>{a.admission_date}</td><td>{a.course_fee}</td><td>{a.status}</td></tr>)}</tbody></table></div></section>
+      <section className="admission-panel student-attendance-panel">
+        <h2>My attendance</h2>
+        <p className="admission-note">Attendance history recorded by Amaze staff.</p>
+        <div className="admission-attendance-summary">
+          <span><strong>{studentAttendanceRows.length}</strong> Total records</span>
+          <span><strong>{studentAttendanceRows.filter(x=>x.attendance_status==='present').length}</strong> Present</span>
+          <span><strong>{studentAttendanceRows.filter(x=>x.attendance_status==='absent').length}</strong> Absent</span>
+          <span><strong>{studentAttendanceRows.filter(x=>x.attendance_status==='late').length}</strong> Late</span>
+        </div>
+        <div className="admission-table-wrap"><table>
+          <thead><tr><th>Date</th><th>Status</th><th>Check in</th><th>Check out</th><th>Remarks</th></tr></thead>
+          <tbody>{studentAttendanceRows.length===0 ? <tr><td colSpan={5}>No attendance records available.</td></tr> : studentAttendanceRows.map(row=><tr key={row.id}>
+            <td>{row.attendance_date}</td>
+            <td><span className="student-attendance-status">{(row.attendance_status||'—').replaceAll('_',' ')}</span></td>
+            <td>{row.check_in ? new Date(row.check_in).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'}) : '—'}</td>
+            <td>{row.check_out ? new Date(row.check_out).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'}) : '—'}</td>
+            <td>{row.remarks||'—'}</td>
+          </tr>)}</tbody>
+        </table></div>
+      </section>
       <section className="admission-panel"><h2>Fee schedule and balance</h2><div className="admission-table-wrap"><table><thead><tr><th>Installment</th><th>Due date</th><th>Due</th><th>Paid</th><th>Balance</th><th>Status</th></tr></thead><tbody>{visibleDues.map(d=><tr key={d.fee_due_id}><td>{d.installment_label||d.installment_number}</td><td>{d.due_date}</td><td>{d.amount_due}</td><td>{d.paid_amount}</td><td>{d.balance_amount}</td><td>{d.status}</td></tr>)}</tbody></table></div></section>
       <section className="admission-panel"><h2>Receipts</h2><div className="admission-table-wrap"><table><thead><tr><th>Receipt</th><th>Date</th><th>Mode</th><th>Amount</th></tr></thead><tbody>{visiblePayments.map(p=><tr key={p.id}><td>{p.receipt_number}</td><td>{new Date(p.payment_date).toLocaleDateString()}</td><td>{p.payment_mode}</td><td>{p.amount_received}</td></tr>)}</tbody></table></div></section>
        <section className="admission-panel"><h2>Allocation history</h2><div className="admission-table-wrap"><table><thead><tr><th>Type</th><th>Amount</th><th>Created</th></tr></thead><tbody>{visibleAllocations.map(a=><tr key={a.id}><td>{a.entry_type}</td><td>{a.amount_allocated}</td><td>{a.created_at}</td></tr>)}</tbody></table></div></section>
