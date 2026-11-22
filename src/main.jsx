@@ -573,7 +573,7 @@ function App() {
   if (isStudent) return <AdmissionModule supabase={supabase} session={session} onSignOut={signOut} />;
 
   // Staff users land on a dedicated workspace instead of the attendance log.
-  if (isStaff) return <main className="app-shell">
+  if (isStaff && activeView !== 'attendance') return <main className="app-shell">
     <AppHeader supabase={supabase} session={session} role="staff" activeView="dashboard" onNavigate={navigateSharedHeader} onSignOut={signOut} onChangePassword={() => { setError(''); setNotice(''); setShowPasswordPanel(true); }} onRefresh={() => window.location.reload()} />
     <section className="content">
       {activeView === 'admission' ? <AdmissionModule supabase={supabase} session={session} onSignOut={signOut} onBackToAdmin={() => setActiveView('dashboard')} embedded /> : <>
