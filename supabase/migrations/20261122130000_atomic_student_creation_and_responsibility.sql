@@ -6,6 +6,11 @@ begin;
 alter table public.students
   add column if not exists created_by uuid references auth.users(id) on delete set null;
 
+-- Prevent bypassing the atomic RPC with direct table inserts.
+drop policy if exists students_insert_combined on public.students;
+drop policy if exists staff_students_insert on public.students;
+revoke insert on public.students from anon, authenticated;
+
 create table if not exists public.student_responsibility_assignments (
   id uuid primary key default gen_random_uuid(),
   student_id uuid not null references public.students(id) on delete restrict,
