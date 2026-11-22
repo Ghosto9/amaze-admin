@@ -394,7 +394,7 @@ function App() {
       return;
     }
     if (isAdmin && ['dashboard','admin','accounts','attendance','staff','student-management','student-attendance','admission'].includes(destination)) navigateTo(destination);
-    else if (isStaff && destination === 'dashboard') navigateTo('dashboard');
+    else if (isStaff && ['dashboard','attendance','admission'].includes(destination)) navigateTo(destination);
     else if (isAccounts && destination === 'attendance') navigateTo('attendance');
     else if (isAccounts && destination === 'accounts') navigateTo('accounts');
     else if (isAccounts && destination.startsWith('accounts')) handleNotificationNavigate('/accounts?tab=collections');
@@ -579,7 +579,7 @@ function App() {
       {activeView === 'admission' ? <AdmissionModule supabase={supabase} session={session} onSignOut={signOut} onBackToAdmin={() => setActiveView('dashboard')} embedded /> : <>
       {showPasswordPanel && <section className="table-card dashboard-role-panel password-change-panel"><div className="table-heading"><div><h2>Change your password</h2><p>Set a new password for your current login. Minimum 12 characters.</p></div><button type="button" className="secondary" onClick={() => setShowPasswordPanel(false)}>Close</button></div><form className="staff-create-form" onSubmit={changeOwnPassword}><label>New password<input type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={newPassword} onChange={e=>setNewPassword(e.target.value)} /></label><label>Confirm new password<input type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={confirmNewPassword} onChange={e=>setConfirmNewPassword(e.target.value)} /></label><button className="primary" disabled={busy}>{busy ? 'Updating…' : 'Update password'}</button></form></section>}
       <div className="page-heading"><div><p className="eyebrow">STAFF WORKSPACE</p><h1>Staff Dashboard</h1><p className="subhead">Your attendance, working hours and leave requests.</p></div></div>
-      <section className="table-card dashboard-role-panel"><h2>Welcome to Amaze</h2><p>Use the workspace navigation and your profile menu to manage your attendance, submit leave requests and update your password.</p><div className="dashboard-quick-actions"><button type="button" className="primary" onClick={() => { setError(''); setNotice(''); setActiveView('attendance'); }}>Open attendance &amp; leave</button><button type="button" className="secondary" onClick={() => { setError(''); setNotice(''); setActiveView('admission'); }}>Open Course, Admission, Fees &amp; Payments</button></div></section>
+      <section className="table-card dashboard-role-panel"><h2>Welcome to Amaze</h2><p>Use the workspace navigation and your profile menu to manage your attendance, submit leave requests and update your password.</p><div className="dashboard-quick-actions"><button type="button" className="primary" onClick={() => navigateTo('attendance')}>Open attendance &amp; leave</button><button type="button" className="secondary" onClick={() => { setError(''); setNotice(''); setActiveView('admission'); }}>Open Course, Admission, Fees &amp; Payments</button></div></section>
       {error && <p className="message error">{error}</p>}{notice && <p className="message success">{notice}</p>}
       </>}
     </section>
