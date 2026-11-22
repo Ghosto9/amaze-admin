@@ -13,6 +13,33 @@ const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 const supabase = url && key ? createClient(url, key) : null;
 
+function attendanceReportRows(rows) {
+  return (rows || []).map(item => ({ Date: item.attendance_date || '', 'Student Code': item.students?.student_code || '', Student: item.students?.full_name || '', Status: (item.attendance_status || '').replaceAll('_', ' '), 'Check In': item.check_in ? time(item.check_in) : '', 'Check Out': item.check_out ? time(item.check_out) : '', Remarks: item.remarks || '' }));
+}
+function attendanceReportSummary(rows, fromDate, toDate) {
+  const statuses = ['present','absent','late','half_day','leave'];
+  const result = { 'Report period': fromDate + ' to ' + toDate, 'Records included': rows.length, 'Unique students': new Set(rows.map(row => row.student_id).filter(Boolean)).size };
+  statuses.forEach(status => { result[status.replace('_',' ') + ' records'] = rows.filter(row => row.attendance_status === status).length; });
+  result['Other / unclassified'] = rows.filter(row => !statuses.includes(row.attendance_status)).length;
+  return result;
+}
+function safeCsvCell(value) {
+  const text = String(value ?? '');
+  const guarded = /^\s*[=+@-]/.test(text) ? "'" + text : text;
+  return '"' + guarded.replaceAll('"','""') + '"';
+}
+function runAttendanceReportAudit() {
+  const fixture = [
+    { student_id:'s1', attendance_date:'2026-11-01', attendance_status:'present', students:{student_code:'A001',full_name:'Test One'}, remarks:'On time' },
+    { student_id:'s1', attendance_date:'2026-11-02', attendance_status:'absent', students:{student_code:'A001',full_name:'Test One'}, remarks:'' },
+    { student_id:'s2', attendance_date:'2026-11-02', attendance_status:'half_day', students:{student_code:'A002',full_name:'Test Two'}, remarks:'=HYPERLINK("bad")' }
+  ];
+  const summary=attendanceReportSummary(fixture,'2026-11-01','2026-11-02');
+  const detail=attendanceReportRows(fixture);
+  const checks=[['record count',summary['Records included']===3],['unique students',summary['Unique students']===2],['present count',summary['present records']===1],['absent count',summary['absent records']===1],['half-day count',summary['half day records']===1],['detail row count',detail.length===3],['formula-safe CSV cell',safeCsvCell('=1+1').startsWith('"\'=')],['quote escaping',safeCsvCell('A "quoted" remark')==='"A ""quoted"" remark"']];
+  return {passed:checks.filter(([,ok])=>ok).length,total:checks.length,checks};
+}
+
 function AmazeBrand({ compact = false }) {
   return <span className={`amaze-brand ${compact ? 'compact' : ''}`} aria-label="Amaze Coding Solutions">
     <img className="amaze-brand-symbol" src="/amaze-logo-4x.png" alt="Amaze logo" />
@@ -106,11 +133,11 @@ function App() {
   const [staffUsers, setStaffUsers] = useState([]);
   const [studentRows, setStudentRows] = useState([]);
   const [studentAttendanceRows, setStudentAttendanceRows] = useState([]);
-  const [attendanceFromDate, setAttendanceFromDate] = useState(() => { const date = new Date(); date.setDate(1); return date.toISOString().slice(0, 10); });
+  const [attendanceFromDate, setAttendanceFromDate] = useState(() => { const date = new Date(); date.setDate(date.getDate() - 30); return date.toISOString().slice(0, 10); });
   const [attendanceToDate, setAttendanceToDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [attendanceStudentFilter, setAttendanceStudentFilter] = useState('');
+  const [attendanceStatusFilter, setAttendanceStatusFilter] = useState('');
   const [studentForm, setStudentForm] = useState({ student_code: '', full_name: '', phone: '', email: '' });
-  const [studentAttendanceForm, setStudentAttendanceForm] = useState({ student_id: '', attendance_date: new Date().toISOString().slice(0, 10), attendance_status: 'present', remarks: '' });
-  const [attendanceRoster, setAttendanceRoster] = useState({});
   const [showPasswordPanel, setShowPasswordPanel] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
@@ -179,6 +206,32 @@ function App() {
     else setStudentRows(data ?? []);
   }
 
+
+  function getFilteredStudentAttendance() {
+    return studentAttendanceRows.filter(item => (!attendanceStudentFilter || item.student_id === attendanceStudentFilter) && (!attendanceStatusFilter || item.attendance_status === attendanceStatusFilter));
+  }
+  function auditStudentAttendanceReport() {
+    const audit=runAttendanceReportAudit();
+    const failed=audit.checks.filter(([,ok])=>!ok);
+    if(failed.length){setError('Excel report audit failed: '+failed.map(([name])=>name).join(', ')+'.');return false;}
+    setError('');setNotice('Excel report audit passed: '+audit.passed+'/'+audit.total+' synthetic-data checks. No live records were changed.');return true;
+  }
+  function exportStudentAttendanceXlsx() {
+    if(!auditStudentAttendanceReport())return;
+    const rows=getFilteredStudentAttendance(), detail=attendanceReportRows(rows), summary=attendanceReportSummary(rows,attendanceFromDate,attendanceToDate);
+    const workbook=XLSX.utils.book_new();
+    const summarySheet=XLSX.utils.aoa_to_sheet([['AMAZE CODING SOLUTIONS','STUDENT ATTENDANCE REPORT'],['Generated at',time(new Date())],...Object.entries(summary),[],['Applied student filter',attendanceStudentFilter?(studentRows.find(student=>student.id===attendanceStudentFilter)?.full_name||attendanceStudentFilter):'All students'],['Applied status filter',attendanceStatusFilter||'All statuses'],['Source','Existing Supabase student_attendance records; read-only export'],['Note','Includes records currently loaded in the dashboard (maximum 1,000 per query).']]);
+    summarySheet['!cols']=[{wch:30},{wch:58}];XLSX.utils.book_append_sheet(workbook,summarySheet,'Summary');
+    const detailSheet=XLSX.utils.json_to_sheet(detail);detailSheet['!cols']=[{wch:14},{wch:18},{wch:28},{wch:18},{wch:24},{wch:24},{wch:42}];XLSX.utils.book_append_sheet(workbook,detailSheet,'Attendance Records');
+    const registerSheet=XLSX.utils.json_to_sheet(studentRows.map(student=>({'Student Code':student.student_code||'','Student Name':student.full_name||'',Phone:student.phone||'',Email:student.email||'','Attendance Records in Report':rows.filter(item=>item.student_id===student.id).length})));registerSheet['!cols']=[{wch:18},{wch:28},{wch:18},{wch:32},{wch:28}];XLSX.utils.book_append_sheet(workbook,registerSheet,'Student Register');
+    XLSX.writeFile(workbook,'amaze-student-attendance-'+attendanceFromDate+'-to-'+attendanceToDate+'.xlsx');setError('');setNotice('Excel report exported: '+rows.length+' attendance records.');
+  }
+  function exportStudentAttendanceCsv() {
+    if(!auditStudentAttendanceReport())return;
+    const rows=getFilteredStudentAttendance(), detail=attendanceReportRows(rows), headers=['Date','Student Code','Student','Status','Check In','Check Out','Remarks'];
+    const csv=[headers,...detail.map(row=>headers.map(header=>row[header]??''))].map(line=>line.map(safeCsvCell).join(',')).join('\\r\\n');
+    const blob=new Blob(['\\uFEFF',csv],{type:'text/csv;charset=utf-8'}), url=URL.createObjectURL(blob), link=document.createElement('a');link.href=url;link.download='amaze-student-attendance-'+attendanceFromDate+'-to-'+attendanceToDate+'.csv';link.click();URL.revokeObjectURL(url);setError('');setNotice('CSV report exported: '+rows.length+' attendance records.');
+  }
   async function loadStudentAttendance(fromDate = attendanceFromDate, toDate = attendanceToDate) {
     if (!supabase || !session || !isAdmin) return;
     if (fromDate && toDate && fromDate > toDate) {
@@ -197,66 +250,13 @@ function App() {
     else { setStudentAttendanceRows(data ?? []); setNotice(`Attendance records loaded for ${fromDate} to ${toDate}.`); }
   }
 
-  async function loadAttendanceRoster(date = studentAttendanceForm.attendance_date) {
-    if (!supabase || !session || !isAdmin || !date) return;
-    setError('');
-    const { data, error: loadError } = await supabase.from('student_attendance')
-      .select('student_id,attendance_status,remarks')
-      .eq('attendance_date', date);
-    if (loadError) { setError(loadError.message); return; }
-    const next = {};
-    (data ?? []).forEach(row => { next[row.student_id] = { status: row.attendance_status, remarks: row.remarks || '' }; });
-    setAttendanceRoster(next);
-  }
-
-  async function saveAttendanceRoster() {
-    if (!isAdmin || !studentRows.length || busy) return;
-    const marked = studentRows.filter(student => attendanceRoster[student.id]?.status);
-    if (!marked.length) { setError('Mark at least one student before saving.'); return; }
-    setError(''); setNotice(''); setBusy(true);
-    const payload = marked.map(student => ({
-      student_id: student.id,
-      attendance_date: studentAttendanceForm.attendance_date,
-      attendance_status: attendanceRoster[student.id].status,
-      remarks: attendanceRoster[student.id].remarks?.trim() || null,
-      marked_by: session.user.id,
-    }));
-    let timeoutId;
-    let savedRows = null;
-    let saveError = null;
-    try {
-      const saveRequest = supabase.from('student_attendance')
-        .upsert(payload, { onConflict: 'student_id,attendance_date' })
-        .select('id,student_id,attendance_date,attendance_status');
-      const timeoutRequest = new Promise((_, reject) => {
-        timeoutId = setTimeout(() => reject(new Error('Attendance save timed out after 20 seconds. Please refresh and check the records before retrying.')), 20000);
-      });
-      const result = await Promise.race([saveRequest, timeoutRequest]);
-      savedRows = result.data;
-      saveError = result.error;
-    } catch (error) {
-      saveError = { message: error?.message || 'Attendance could not be saved. Please try again.' };
-    } finally {
-      clearTimeout(timeoutId);
-      setBusy(false);
-    }
-    if (saveError) { setError(`Attendance save failed: ${saveError.message}`); return; }
-    if ((savedRows ?? []).length !== payload.length) {
-      setError(`Save response verification failed: expected ${payload.length} record(s), received ${(savedRows ?? []).length}. Refresh attendance history to confirm before retrying.`);
-      return;
-    }
-    setNotice(`Verified and saved attendance for ${savedRows.length} student(s) on ${studentAttendanceForm.attendance_date}.`);
-    await loadAttendanceRoster(studentAttendanceForm.attendance_date);
-    await loadStudentAttendance(attendanceFromDate, attendanceToDate);
-  }
-
   useEffect(() => {
     if (isAdmin && activeView === 'staff') loadStaffUsers();
   }, [session, isAdmin, activeView]);
 
   useEffect(() => {
     if (isAdmin && (activeView === 'student-management' || activeView === 'student-attendance')) loadStudents();
-    if (isAdmin && activeView === 'student-attendance') { loadStudentAttendance(); loadAttendanceRoster(); }
+    if (isAdmin && activeView === 'student-attendance') loadStudentAttendance();
   }, [session, isAdmin, activeView]);
 
   async function loadLeaveRows() {
@@ -266,8 +266,9 @@ function App() {
     else setLeaveRows(data ?? []);
   }
 
-  useEffect(() => { if (isAdmin || isStaff) { loadRows(); loadLeaveRows(); } }, [session, isAdmin, isStaff]);
+  useEffect(() => { if (isAdmin || isStaff || isAccounts) { loadRows(); loadLeaveRows(); } }, [session, isAdmin, isStaff, isAccounts]);
   useEffect(() => { if (isAdmin) loadStaffUsers(); }, [session, isAdmin]);
+  useEffect(() => { if (isAccounts && activeView === 'dashboard') setActiveView('accounts'); }, [isAccounts, activeView]);
 
   async function signOut() {
     setError('');
@@ -327,7 +328,22 @@ function App() {
   }
 
   async function clockIn() {
-    setError(''); setBusy(true);
+    if (!session?.user?.id || busy) return;
+    setError(''); setNotice(''); setBusy(true);
+    // Recheck the database before inserting so a stale screen cannot create a second open shift.
+    const { data: openShift, error: checkError } = await supabase.from('attendance')
+      .select('id').eq('user_id', session.user.id).is('clock_out', null).limit(1).maybeSingle();
+    if (checkError) {
+      setBusy(false);
+      setError('Could not verify your current attendance. Please refresh and try again.');
+      return;
+    }
+    if (openShift) {
+      setBusy(false);
+      setNotice('You already have an active shift. Clock out before starting another.');
+      await loadRows();
+      return;
+    }
     const staffName = session.user.user_metadata?.full_name?.trim() || session.user.app_metadata?.full_name?.trim() || (session.user.email?.toLowerCase() === 'amazejobsinfo@gmail.com' ? 'Dr. Bharathi' : session.user.email);
     const { error: actionError } = await supabase.from('attendance').insert({ user_id: session.user.id, staff_name: staffName });
     setBusy(false);
@@ -339,7 +355,7 @@ function App() {
     const active = rows.find((row) => row.user_id === session.user.id && !row.clock_out);
     if (!active) return;
     setError(''); setBusy(true);
-    const { error: actionError } = await supabase.from('attendance').update({ clock_out: new Date().toISOString() }).eq('id', active.id);
+    const { error: actionError } = await supabase.from('attendance').update({ clock_out: new Date().toISOString() }).eq('id', active.id).eq('user_id', session.user.id);
     setBusy(false);
     if (actionError) setError(actionError.message);
     else { setNotice('You are clocked out.'); await loadRows(); }
@@ -393,7 +409,9 @@ function App() {
       return;
     }
     if (isAdmin && ['dashboard','admin','accounts','attendance','staff','student-management','student-attendance','admission'].includes(destination)) navigateTo(destination);
-    else if (isStaff && destination === 'dashboard') navigateTo('dashboard');
+    else if (isStaff && ['dashboard','attendance','admission'].includes(destination)) navigateTo(destination);
+    else if (isAccounts && destination === 'attendance') navigateTo('attendance');
+    else if (isAccounts && destination === 'accounts') navigateTo('accounts');
     else if (isAccounts && destination.startsWith('accounts')) handleNotificationNavigate('/accounts?tab=collections');
   }
 
@@ -501,29 +519,6 @@ function App() {
     await loadStudents();
   }
 
-  async function saveStudentAttendance(event) {
-    event.preventDefault();
-    if (!isAdmin || !studentAttendanceForm.student_id) return;
-    setError(''); setNotice(''); setBusy(true);
-    const payload = {
-      student_id: studentAttendanceForm.student_id,
-      attendance_date: studentAttendanceForm.attendance_date,
-      attendance_status: studentAttendanceForm.attendance_status,
-      remarks: studentAttendanceForm.remarks.trim() || null,
-      marked_by: session.user.id,
-    };
-    const { error: saveError } = await supabase.from('student_attendance')
-      .upsert(payload, { onConflict: 'student_id,attendance_date' });
-    setBusy(false);
-    if (saveError) {
-      setError(saveError.message);
-      return;
-    }
-    setNotice('Student attendance saved.');
-    setStudentAttendanceForm({ ...studentAttendanceForm, student_id: '', remarks: '' });
-    await loadStudentAttendance();
-  }
-
   const ownActiveRow = rows.find((row) => row.user_id === session?.user?.id && !row.clock_out) ?? null;
   const ownActive = Boolean(ownActiveRow);
   const todaysCount = useMemo(() => rows.filter((row) => new Date(row.clock_in).toDateString() === now.toDateString()).length, [rows, now]);
@@ -589,13 +584,27 @@ function App() {
     </form>
   </section></main>;
 
-  if (isAccounts) return <main className="app-shell"><AppHeader supabase={supabase} session={session} role="accounts" activeView="accounts" onNavigate={navigateSharedHeader} onSignOut={signOut} onChangePassword={() => { setError(''); setNotice(''); setShowPasswordPanel(true); }} onRefresh={() => window.location.reload()} /><AccountsModule supabase={supabase} session={session} onBack={signOut} onBackLabel="Sign out" initialTab={accountsInitialTab} onNotificationNavigate={handleNotificationNavigate} sharedHeader /></main>;
-  if (!isAdmin && !isStaff && !isStudent) return <main className="admission-page"><AmazeBrand compact /><h1>Access unavailable</h1><p>Your account does not have an enabled application role. Contact the administrator.</p><button className="admission-quiet" onClick={signOut}>Sign out</button></main>;
+  if (!isAdmin && !isStaff && !isStudent && !isAccounts) return <main className="admission-page"><AmazeBrand compact /><h1>Access unavailable</h1><p>Your account does not have an enabled application role. Contact the administrator.</p><button className="admission-quiet" onClick={signOut}>Sign out</button></main>;
   if (isStudent) return <AdmissionModule supabase={supabase} session={session} onSignOut={signOut} />;
 
-  return <main className="app-shell">
-    <AppHeader supabase={supabase} session={session} role={isAdmin ? 'admin' : 'staff'} activeView={activeView} onNavigate={navigateSharedHeader} onSignOut={signOut} onChangePassword={() => { setError(''); setNotice(''); setShowPasswordPanel(true); }} onRefresh={() => window.location.reload()} />
+  // Staff users land on a dedicated workspace instead of the attendance log.
+  if (isStaff && activeView !== 'attendance') return <main className="app-shell">
+    <AppHeader supabase={supabase} session={session} role="staff" activeView="dashboard" onNavigate={navigateSharedHeader} onSignOut={signOut} onChangePassword={() => { setError(''); setNotice(''); setShowPasswordPanel(true); }} onRefresh={() => window.location.reload()} />
     <section className="content">
+      {activeView === 'admission' ? <AdmissionModule supabase={supabase} session={session} onSignOut={signOut} onBackToAdmin={() => setActiveView('dashboard')} embedded /> : <>
+      {showPasswordPanel && <section className="table-card dashboard-role-panel password-change-panel"><div className="table-heading"><div><h2>Change your password</h2><p>Set a new password for your current login. Minimum 12 characters.</p></div><button type="button" className="secondary" onClick={() => setShowPasswordPanel(false)}>Close</button></div><form className="staff-create-form" onSubmit={changeOwnPassword}><label>New password<input type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={newPassword} onChange={e=>setNewPassword(e.target.value)} /></label><label>Confirm new password<input type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={confirmNewPassword} onChange={e=>setConfirmNewPassword(e.target.value)} /></label><button className="primary" disabled={busy}>{busy ? 'Updating…' : 'Update password'}</button></form></section>}
+      <div className="page-heading"><div><p className="eyebrow">STAFF WORKSPACE</p><h1>Staff Dashboard</h1><p className="subhead">Your attendance, working hours and leave requests.</p></div></div>
+      <section className="table-card dashboard-role-panel"><h2>Welcome to Amaze</h2><p>Use the workspace navigation and your profile menu to manage your attendance, submit leave requests and update your password.</p><div className="dashboard-quick-actions"><button type="button" className="primary" onClick={() => navigateTo('attendance')}>Open attendance &amp; leave</button><button type="button" className="secondary" onClick={() => { setError(''); setNotice(''); setActiveView('admission'); }}>Open Course, Admission, Fees &amp; Payments</button></div></section>
+      {error && <p className="message error">{error}</p>}{notice && <p className="message success">{notice}</p>}
+      </>}
+    </section>
+  </main>;
+
+  return <main className="app-shell">
+    <AppHeader supabase={supabase} session={session} role={isAdmin ? 'admin' : isAccounts ? 'accounts' : 'staff'} activeView={activeView} onNavigate={navigateSharedHeader} onSignOut={signOut} onChangePassword={() => { setError(''); setNotice(''); setShowPasswordPanel(true); }} onRefresh={() => window.location.reload()} />
+    <section className="content">
+      {isAccounts && activeView === 'accounts' && <AccountsModule supabase={supabase} session={session} onBack={signOut} onBackLabel="Sign out" initialTab={accountsInitialTab} onNotificationNavigate={handleNotificationNavigate} sharedHeader />}
+      {!(isAccounts && activeView === 'accounts') && <>
       {showPasswordPanel && <section className="table-card dashboard-role-panel password-change-panel"><div className="table-heading"><div><h2>Change your password</h2><p>Set a new password for your current login. Minimum 12 characters.</p></div><button type="button" className="secondary" onClick={() => setShowPasswordPanel(false)}>Close</button></div><form className="staff-create-form" onSubmit={changeOwnPassword}><label>New password<input type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={newPassword} onChange={e=>setNewPassword(e.target.value)} /></label><label>Confirm new password<input type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={confirmNewPassword} onChange={e=>setConfirmNewPassword(e.target.value)} /></label><button className="primary" disabled={busy}>{busy ? 'Updating…' : 'Update password'}</button></form></section>}
       {isAdmin && activeView === 'admin' ? <>
         <div className="page-heading"><div><p className="eyebrow">ADMIN CONTROL CENTRE</p><h1>Admin Dashboard</h1><p className="subhead">Manage staff, attendance and institute operations from one place.</p></div><button className="secondary" onClick={() => navigateTo('dashboard')}>Back to all dashboards</button></div>
@@ -626,43 +635,31 @@ function App() {
           </tbody></table></div>
         </section>
       </> : isAdmin && activeView === 'student-attendance' ? <>
-        <div className="page-heading"><div><p className="eyebrow">ADMIN CONTROL CENTRE</p><h1>Student Attendance</h1><p className="subhead">Mark daily attendance and review the saved register.</p></div><button className="secondary" onClick={() => navigateTo('admin')}>Back to Admin Dashboard</button></div>
+        <div className="page-heading"><div><p className="eyebrow">ADMIN CONTROL CENTRE · READ ONLY</p><h1>Student Attendance Dashboard</h1><p className="subhead">Monitor attendance entries recorded by staff. Admin cannot mark or edit attendance here.</p></div><button className="secondary" onClick={() => navigateTo('admin')}>Back to Admin Dashboard</button></div>
         {error && <p className="message error">{error}</p>}{notice && <p className="message success">{notice}</p>}
         <section className="table-card dashboard-role-panel student-attendance-workspace">
-          <div className="student-attendance-section-head">
-            <div>
-              <span className="section-kicker">DAILY REGISTER</span>
-              <h2>Mark attendance</h2>
-              <p>Record one attendance status per student, per date.</p>
-            </div>
-            <span className="record-count">{studentRows.length} students</span>
+          <div className="student-attendance-section-head"><div><span className="section-kicker">ATTENDANCE OVERVIEW</span><h2>Student attendance summary</h2><p>Summary reflects the currently loaded date range.</p></div><span className="record-count">{studentRows.length} students in register</span></div>
+          <div className="student-attendance-admin-metrics">
+            <article><span>Students</span><strong>{studentRows.length}</strong></article>
+            <article><span>Attendance records</span><strong>{studentAttendanceRows.length}</strong></article>
+            <article><span>Present records</span><strong>{studentAttendanceRows.filter(item => item.attendance_status === 'present').length}</strong></article>
+            <article><span>Absent records</span><strong>{studentAttendanceRows.filter(item => item.attendance_status === 'absent').length}</strong></article>
           </div>
-          <div className="student-attendance-roster-toolbar">
-            <label>Attendance date<input type="date" value={studentAttendanceForm.attendance_date} onChange={async e=>{const date=e.target.value;setStudentAttendanceForm({...studentAttendanceForm,attendance_date:date});await loadAttendanceRoster(date);}} /></label>
-            <div className="student-attendance-roster-actions"><button type="button" className="secondary" onClick={()=>setAttendanceRoster(Object.fromEntries(studentRows.map(student=>[student.id,{status:'present',remarks:attendanceRoster[student.id]?.remarks||''}])))}>Mark all present</button><button type="button" className="secondary" onClick={()=>loadAttendanceRoster(studentAttendanceForm.attendance_date)}>Load saved for date</button></div>
-          </div>
-          {studentRows.length===0 ? <div className="student-attendance-empty">Add students in Student Management before marking attendance.</div> : <>
-            <div className="table-scroll student-attendance-roster"><table><thead><tr><th>STUDENT CODE</th><th>STUDENT</th><th>STATUS</th><th>REMARKS</th></tr></thead><tbody>
-              {studentRows.map(student=><tr key={student.id}><td>{student.student_code||'—'}</td><td>{student.full_name}</td><td><select value={attendanceRoster[student.id]?.status||''} onChange={e=>setAttendanceRoster({...attendanceRoster,[student.id]:{status:e.target.value,remarks:attendanceRoster[student.id]?.remarks||''}})}><option value="">Not marked</option>{['present','absent','late','half_day','leave'].map(status=><option key={status} value={status}>{status.replace('_',' ')}</option>)}</select></td><td><input maxLength={500} value={attendanceRoster[student.id]?.remarks||''} onChange={e=>setAttendanceRoster({...attendanceRoster,[student.id]:{status:attendanceRoster[student.id]?.status||'',remarks:e.target.value}})} placeholder="Optional" /></td></tr>)}
-            </tbody></table></div>
-            <div className="student-attendance-roster-save"><button type="button" className="primary" disabled={busy} onClick={saveAttendanceRoster}>{busy?'Saving…':'Save daily attendance'}</button><span>{studentRows.filter(student=>attendanceRoster[student.id]?.status).length} of {studentRows.length} marked</span></div>
-          </>}
-          <details className="student-attendance-history">
-            <summary className="student-attendance-record-toolbar"><strong>Attendance history &amp; filters</strong><span className="record-count">{studentAttendanceRows.length} records</span></summary>
-            <div className="student-attendance-filter-panel">
-              <div className="student-attendance-filters">
-                <label>From date<input type="date" value={attendanceFromDate} max={attendanceToDate} onChange={e=>setAttendanceFromDate(e.target.value)} /></label>
-                <label>To date<input type="date" value={attendanceToDate} min={attendanceFromDate} onChange={e=>setAttendanceToDate(e.target.value)} /></label>
-              </div>
-              <div className="student-attendance-filter-actions">
-                <button type="button" className="primary" disabled={busy || !attendanceFromDate || !attendanceToDate} onClick={()=>loadStudentAttendance(attendanceFromDate,attendanceToDate)}>{busy?'Loading…':'Apply date range'}</button>
-                <button type="button" className="secondary" disabled={busy} onClick={()=>loadStudentAttendance(attendanceFromDate,attendanceToDate)}>{busy?'Loading…':'Refresh records'}</button>
-              </div>
+          <div className="student-attendance-record-toolbar"><strong>Attendance records</strong><span className="record-count">{studentAttendanceRows.length} {studentAttendanceRows.length === 1 ? 'record' : 'records'} loaded</span></div>
+          <div className="student-attendance-report-actions"><button type="button" className="secondary" onClick={auditStudentAttendanceReport}>Audit Excel report</button><button type="button" className="secondary" onClick={exportStudentAttendanceCsv}>Export CSV</button><button type="button" className="primary" onClick={exportStudentAttendanceXlsx}><ArrowDownToLine size={16}/> Export Excel report (.xlsx)</button></div>
+          <div className="student-attendance-filter-panel">
+            <div className="student-attendance-filters">
+              <label>From date<input type="date" value={attendanceFromDate} max={attendanceToDate} onChange={e=>setAttendanceFromDate(e.target.value)} /></label>
+              <label>To date<input type="date" value={attendanceToDate} min={attendanceFromDate} onChange={e=>setAttendanceToDate(e.target.value)} /></label>
+              <label>Student<select value={attendanceStudentFilter} onChange={e=>setAttendanceStudentFilter(e.target.value)}><option value="">All students</option>{studentRows.map(student=><option key={student.id} value={student.id}>{student.full_name} · {student.student_code}</option>)}</select></label>
+              <label>Status<select value={attendanceStatusFilter} onChange={e=>setAttendanceStatusFilter(e.target.value)}><option value="">All statuses</option>{['present','absent','late','half_day','leave'].map(status=><option key={status} value={status}>{status.replace('_',' ')}</option>)}</select></label>
             </div>
-            <div className="table-scroll student-attendance-table"><table><thead><tr><th>DATE</th><th>STUDENT CODE</th><th>STUDENT</th><th>STATUS</th><th>REMARKS</th></tr></thead><tbody>
-              {studentAttendanceRows.length===0 ? <tr><td className="empty" colSpan={5}>No attendance records found in this date range.</td></tr> : studentAttendanceRows.map(item=><tr key={item.id}><td>{item.attendance_date}</td><td>{item.students?.student_code||'—'}</td><td>{item.students?.full_name||'—'}</td><td><span className="student-attendance-status">{item.attendance_status.replace('_',' ')}</span></td><td>{item.remarks||'—'}</td></tr>)}
-            </tbody></table></div>
-          </details>
+            <div className="student-attendance-filter-actions"><button type="button" className="primary" disabled={busy || !attendanceFromDate || !attendanceToDate} onClick={()=>loadStudentAttendance(attendanceFromDate,attendanceToDate)}>{busy?'Loading…':'Apply date range'}</button><button type="button" className="secondary" disabled={busy} onClick={()=>loadStudentAttendance(attendanceFromDate,attendanceToDate)}>{busy?'Loading…':'Refresh'}</button></div>
+          </div>
+          <div className="table-scroll student-attendance-table"><table><thead><tr><th>DATE</th><th>STUDENT CODE</th><th>STUDENT</th><th>STATUS</th><th>REMARKS</th></tr></thead><tbody>
+            {studentAttendanceRows.filter(item => (!attendanceStudentFilter || item.student_id === attendanceStudentFilter) && (!attendanceStatusFilter || item.attendance_status === attendanceStatusFilter)).length===0 ? <tr><td className="empty" colSpan={5}>No attendance records match the selected filters.</td></tr> : studentAttendanceRows.filter(item => (!attendanceStudentFilter || item.student_id === attendanceStudentFilter) && (!attendanceStatusFilter || item.attendance_status === attendanceStatusFilter)).map(item=><tr key={item.id}><td>{item.attendance_date}</td><td>{item.students?.student_code||'—'}</td><td>{item.students?.full_name||'—'}</td><td><span className="student-attendance-status">{(item.attendance_status||'').replace('_',' ')}</span></td><td className="student-attendance-remarks">{item.remarks||'—'}</td></tr>)}
+          </tbody></table></div>
+          <p className="privacy-note">Read-only view. Attendance entries are recorded through the authorized staff workflow.</p>
         </section>
       </> : isAdmin && activeView === 'admission' ? <AdmissionModule supabase={supabase} session={session} onSignOut={signOut} onBackToAdmin={() => navigateTo('admin')} embedded /> : isAdmin && activeView === 'accounts' ? <AccountsModule supabase={supabase} session={session} onBack={() => navigateTo('dashboard')} onBackLabel="Back to launcher" initialTab={accountsInitialTab} /> : isAdmin && activeView === 'student' ? <>
         <div className="page-heading"><div><p className="eyebrow">ADMIN VIEW · STUDENT ROLE</p><h1>Student Dashboard</h1><p className="subhead">Student dashboard entry point for administrative review.</p></div><button className="secondary" onClick={() => navigateTo('dashboard')}>Back to launcher</button></div>
@@ -717,6 +714,7 @@ function App() {
       </section>
       <section className="table-card attendance-table-card"><div className="table-heading"><div><h2>{isAdmin ? 'Recent team activity' : 'Recent shifts'}</h2><p>{isAdmin ? 'Latest clock-ins from your team' : 'Your latest clock-in and clock-out times'}</p></div><span className="record-count">{rows.length} records</span></div><div className="attendance-table-scroll" role="region" aria-label="Recent team activity; scroll horizontally from the Date column"><table className={`attendance-records ${isAdmin ? 'is-admin' : 'is-staff'}`}><thead><tr>{isAdmin && <><th className="staff-col">STAFF MEMBER</th><th>ROLE</th></>}<th className="date-col">DATE</th><th>CLOCK IN</th><th>CLOCK OUT</th><th>TOTAL ATTENDANCE</th><th>NET WORKING HOURS</th><th>STATUS</th></tr></thead><tbody>{rows.length === 0 ? <tr><td className="empty" colSpan={isAdmin ? 8 : 6}>No attendance records yet.</td></tr> : rows.map((row) => <tr key={row.id}>{isAdmin && <><td className="staff-col"><span className="person"><span className="avatar tiny">{(row.staff_name || '?')[0].toUpperCase()}</span>{row.staff_name}</span></td><td><span className="role-pill">{row.user_id === session.user.id ? 'Admin' : 'Staff'}</span></td></>}<td className="date-col">{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(row.clock_in))}</td><td>{timeOnly(new Date(row.clock_in))}</td><td>{row.clock_out ? timeOnly(new Date(row.clock_out)) : '—'}</td><td>{durationLabel(Math.max(0, (row.clock_out ? new Date(row.clock_out).getTime() : now.getTime()) - new Date(row.clock_in).getTime()))}</td><td className="hours-cell">{durationLabel(workedMilliseconds(row, now))}</td><td><span className={`row-status ${row.clock_out ? 'complete' : 'working'}`}><span />{row.clock_out ? 'Complete' : 'Working'}</span></td></tr>)}</tbody></table></div></section>
       <p className="privacy-note">Times are saved in your team attendance log.</p>
+      </>}
       </>}
     </section>
   </main>;
