@@ -92,7 +92,7 @@ export default function AdmissionModule({ supabase, session, onSignOut, onBackTo
     } finally { setBusy(false); }
   }
 
-  const normalizePhone = value => String(value || '').replace(/\\D/g, '');
+  const normalizePhone = value => String(value || '').replace(/\D/g, '');
   const normalizeEmail = value => String(value || '').trim().toLowerCase();
   const possibleStudentMatches = students.filter(s => (studentForm.student_code.trim() && normalizeEmail(s.student_code) === normalizeEmail(studentForm.student_code)) || (studentForm.phone.trim() && normalizePhone(s.phone) && normalizePhone(s.phone) === normalizePhone(studentForm.phone)) || (studentForm.email.trim() && normalizeEmail(s.email) && normalizeEmail(s.email) === normalizeEmail(studentForm.email)));
   const filteredStudents = students.filter(s => [s.student_code,s.full_name,s.phone,s.email].join(' ').toLowerCase().includes(studentSearch.toLowerCase()));
