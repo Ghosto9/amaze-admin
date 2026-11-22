@@ -69,6 +69,28 @@ $function$;
 revoke all on function public.admin_list_active_staff() from public, anon;
 grant execute on function public.admin_list_active_staff() to authenticated;
 
+create or replace function public.admin_list_student_responsibility_history()
+returns table(assignment_id uuid, student_code text, student_name text, staff_email text, staff_name text, assigned_by_email text, assigned_at timestamptz, unassigned_at timestamptz)
+language plpgsql security definer set search_path = pg_catalog
+as $function$
+begin
+  if auth.uid() is null or (auth.jwt()->'app_metadata'->>'role') is distinct from 'admin' then
+    raise exception 'Admin access required';
+  end if;
+  return query
+  select a.id, s.student_code, s.full_name, staff.email::text,
+         coalesce(nullif(pg_catalog.btrim(staff.raw_user_meta_data->>'full_name'), ''), nullif(pg_catalog.btrim(staff.raw_user_meta_data->>'name'), ''), staff.email::text),
+         actor.email::text, a.assigned_at, a.unassigned_at
+  from public.student_responsibility_assignments a
+  join public.students s on s.id = a.student_id
+  join auth.users staff on staff.id = a.staff_user_id
+  left join auth.users actor on actor.id = a.assigned_by
+  order by a.assigned_at desc;
+end;
+$function$;
+revoke all on function public.admin_list_student_responsibility_history() from public, anon;
+grant execute on function public.admin_list_student_responsibility_history() to authenticated;
+
 create or replace function public.admission_create_student_atomic(
   p_student_code text,
   p_full_name text,
