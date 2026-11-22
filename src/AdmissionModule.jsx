@@ -52,6 +52,14 @@ export default function AdmissionModule({ supabase, session, onSignOut, onBackTo
       if (firstError) { setError(firstError.message); return; }
       setStudents(s.data ?? []); setCourses(c.data ?? []); setAdmissions(a.data ?? []);
       setPayments(p.data ?? []); setDues(d.data ?? []); setAllocations(l.data ?? []);
+      if (isAdmin) {
+        const staffResult = await supabase.rpc('admin_list_active_staff');
+        if (staffResult.error) { setError(staffResult.error.message); return; }
+        setStaffOptions(staffResult.data ?? []);
+        const historyResult = await supabase.rpc('admin_list_student_responsibility_history');
+        if (historyResult.error) { setError(historyResult.error.message); return; }
+        setResponsibilityHistory(historyResult.data ?? []);
+      } else { setStaffOptions([]); setResponsibilityHistory([]); }
     } else if (isStudent) {
       const [a,p,d,l] = await Promise.all([
         supabase.from('admissions').select('id,admission_number,admission_date,course_fee,status,expected_end_date,students(full_name,student_code),courses(course_name,course_code)').order('admission_date', { ascending: false }),
@@ -84,8 +92,18 @@ export default function AdmissionModule({ supabase, session, onSignOut, onBackTo
   async function addStudent(e) {
     e.preventDefault();
     if (!canManageAdmissions) return;
-    const payload = { ...studentForm, phone: studentForm.phone.trim() || null, email: studentForm.email.trim() || null };
-    if (await runAction(() => supabase.from('students').insert(payload), 'Student added.')) setStudentForm({ student_code: '', full_name: '', phone: '', email: '' });
+    if (isAdmin && !assignedStaffId) { setError('Select a responsible Staff member.'); return; }
+    const args = {
+      p_student_code: studentForm.student_code.trim(),
+      p_full_name: studentForm.full_name.trim(),
+      p_phone: studentForm.phone.trim() || null,
+      p_email: studentForm.email.trim() || null,
+      p_staff_user_id: isAdmin ? assignedStaffId : session.user.id,
+    };
+    if (await runAction(() => supabase.rpc('admission_create_student_atomic', args), 'Student created and Staff responsibility recorded.')) {
+      setStudentForm({ student_code: '', full_name: '', phone: '', email: '' });
+      setAssignedStaffId('');
+    }
   }
   async function addCourse(e) {
     e.preventDefault();
