@@ -328,7 +328,22 @@ function App() {
   }
 
   async function clockIn() {
-    setError(''); setBusy(true);
+    if (!session?.user?.id || busy) return;
+    setError(''); setNotice(''); setBusy(true);
+    // Recheck the database before inserting so a stale screen cannot create a second open shift.
+    const { data: openShift, error: checkError } = await supabase.from('attendance')
+      .select('id').eq('user_id', session.user.id).is('clock_out', null).limit(1).maybeSingle();
+    if (checkError) {
+      setBusy(false);
+      setError('Could not verify your current attendance. Please refresh and try again.');
+      return;
+    }
+    if (openShift) {
+      setBusy(false);
+      setNotice('You already have an active shift. Clock out before starting another.');
+      await loadRows();
+      return;
+    }
     const staffName = session.user.user_metadata?.full_name?.trim() || session.user.app_metadata?.full_name?.trim() || (session.user.email?.toLowerCase() === 'amazejobsinfo@gmail.com' ? 'Dr. Bharathi' : session.user.email);
     const { error: actionError } = await supabase.from('attendance').insert({ user_id: session.user.id, staff_name: staffName });
     setBusy(false);
@@ -340,7 +355,7 @@ function App() {
     const active = rows.find((row) => row.user_id === session.user.id && !row.clock_out);
     if (!active) return;
     setError(''); setBusy(true);
-    const { error: actionError } = await supabase.from('attendance').update({ clock_out: new Date().toISOString() }).eq('id', active.id);
+    const { error: actionError } = await supabase.from('attendance').update({ clock_out: new Date().toISOString() }).eq('id', active.id).eq('user_id', session.user.id);
     setBusy(false);
     if (actionError) setError(actionError.message);
     else { setNotice('You are clocked out.'); await loadRows(); }
