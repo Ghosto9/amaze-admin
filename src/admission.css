@@ -47,3 +47,12 @@ html[data-theme="dark"] .schedule-editor{border-color:var(--amaze-border)}
 html[data-theme="dark"] .admission-inline-form{background:#302b1f;color:#f1dfb6}
 html[data-theme="dark"] .admission-alert.error{background:#3a2223;color:#ffc5c1}
 html[data-theme="dark"] .admission-alert.success{background:#1d382c;color:#b8efd0}
+
+/* Student portal attendance history */
+.admission-attendance-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0}
+.admission-attendance-summary span{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border:1px solid #e5e9ef;border-radius:9px;color:#64748b;font-size:12px}
+.admission-attendance-summary strong{font-size:22px;color:#173f64}
+.student-attendance-status{text-transform:capitalize;font-weight:700}
+html[data-theme="dark"] .admission-attendance-summary span{border-color:var(--amaze-border);color:var(--amaze-muted)}
+html[data-theme="dark"] .admission-attendance-summary strong{color:#8fc8f2}
+@media(max-width:620px){.admission-attendance-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
