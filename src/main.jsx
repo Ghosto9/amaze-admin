@@ -266,8 +266,9 @@ function App() {
     else setLeaveRows(data ?? []);
   }
 
-  useEffect(() => { if (isAdmin || isStaff) { loadRows(); loadLeaveRows(); } }, [session, isAdmin, isStaff]);
+  useEffect(() => { if (isAdmin || isStaff || isAccounts) { loadRows(); loadLeaveRows(); } }, [session, isAdmin, isStaff, isAccounts]);
   useEffect(() => { if (isAdmin) loadStaffUsers(); }, [session, isAdmin]);
+  useEffect(() => { if (isAccounts && activeView === 'dashboard') setActiveView('accounts'); }, [isAccounts, activeView]);
 
   async function signOut() {
     setError('');
@@ -394,6 +395,8 @@ function App() {
     }
     if (isAdmin && ['dashboard','admin','accounts','attendance','staff','student-management','student-attendance','admission'].includes(destination)) navigateTo(destination);
     else if (isStaff && destination === 'dashboard') navigateTo('dashboard');
+    else if (isAccounts && destination === 'attendance') navigateTo('attendance');
+    else if (isAccounts && destination === 'accounts') navigateTo('accounts');
     else if (isAccounts && destination.startsWith('accounts')) handleNotificationNavigate('/accounts?tab=collections');
   }
 
@@ -566,8 +569,7 @@ function App() {
     </form>
   </section></main>;
 
-  if (isAccounts) return <main className="app-shell"><AppHeader supabase={supabase} session={session} role="accounts" activeView="accounts" onNavigate={navigateSharedHeader} onSignOut={signOut} onChangePassword={() => { setError(''); setNotice(''); setShowPasswordPanel(true); }} onRefresh={() => window.location.reload()} /><AccountsModule supabase={supabase} session={session} onBack={signOut} onBackLabel="Sign out" initialTab={accountsInitialTab} onNotificationNavigate={handleNotificationNavigate} sharedHeader /></main>;
-  if (!isAdmin && !isStaff && !isStudent) return <main className="admission-page"><AmazeBrand compact /><h1>Access unavailable</h1><p>Your account does not have an enabled application role. Contact the administrator.</p><button className="admission-quiet" onClick={signOut}>Sign out</button></main>;
+  if (!isAdmin && !isStaff && !isStudent && !isAccounts) return <main className="admission-page"><AmazeBrand compact /><h1>Access unavailable</h1><p>Your account does not have an enabled application role. Contact the administrator.</p><button className="admission-quiet" onClick={signOut}>Sign out</button></main>;
   if (isStudent) return <AdmissionModule supabase={supabase} session={session} onSignOut={signOut} />;
 
   // Staff users land on a dedicated workspace instead of the attendance log.
@@ -584,8 +586,9 @@ function App() {
   </main>;
 
   return <main className="app-shell">
-    <AppHeader supabase={supabase} session={session} role={isAdmin ? 'admin' : 'staff'} activeView={activeView} onNavigate={navigateSharedHeader} onSignOut={signOut} onChangePassword={() => { setError(''); setNotice(''); setShowPasswordPanel(true); }} onRefresh={() => window.location.reload()} />
+    <AppHeader supabase={supabase} session={session} role={isAdmin ? 'admin' : isAccounts ? 'accounts' : 'staff'} activeView={activeView} onNavigate={navigateSharedHeader} onSignOut={signOut} onChangePassword={() => { setError(''); setNotice(''); setShowPasswordPanel(true); }} onRefresh={() => window.location.reload()} />
     <section className="content">
+      {isAccounts && activeView === 'accounts' && <AccountsModule supabase={supabase} session={session} onBack={signOut} onBackLabel="Sign out" initialTab={accountsInitialTab} onNotificationNavigate={handleNotificationNavigate} sharedHeader />}
       {showPasswordPanel && <section className="table-card dashboard-role-panel password-change-panel"><div className="table-heading"><div><h2>Change your password</h2><p>Set a new password for your current login. Minimum 12 characters.</p></div><button type="button" className="secondary" onClick={() => setShowPasswordPanel(false)}>Close</button></div><form className="staff-create-form" onSubmit={changeOwnPassword}><label>New password<input type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={newPassword} onChange={e=>setNewPassword(e.target.value)} /></label><label>Confirm new password<input type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={confirmNewPassword} onChange={e=>setConfirmNewPassword(e.target.value)} /></label><button className="primary" disabled={busy}>{busy ? 'Updating…' : 'Update password'}</button></form></section>}
       {isAdmin && activeView === 'admin' ? <>
         <div className="page-heading"><div><p className="eyebrow">ADMIN CONTROL CENTRE</p><h1>Admin Dashboard</h1><p className="subhead">Manage staff, attendance and institute operations from one place.</p></div><button className="secondary" onClick={() => navigateTo('dashboard')}>Back to all dashboards</button></div>
