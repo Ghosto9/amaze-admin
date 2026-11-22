@@ -47,3 +47,15 @@ html[data-theme="dark"] .schedule-editor{border-color:var(--amaze-border)}
 html[data-theme="dark"] .admission-inline-form{background:#302b1f;color:#f1dfb6}
 html[data-theme="dark"] .admission-alert.error{background:#3a2223;color:#ffc5c1}
 html[data-theme="dark"] .admission-alert.success{background:#1d382c;color:#b8efd0}
+
+/* Auto-populated admission workflow */
+.admission-field-with-search{display:flex;flex-direction:column;gap:8px;min-width:0}
+.admission-autofill-summary{display:flex;flex-direction:column;gap:4px;padding:11px 12px;border:1px solid #b8d9ce;border-radius:9px;background:#eff8f4;color:#234b3c;font-size:13px}
+.admission-autofill-summary small{color:#547366}
+.admission-autofill-warning{padding:10px 12px;border:1px solid #e7c58b;border-radius:8px;background:#fff8e8;color:#76501c;font-size:13px}
+.admission-autofill-warning div{margin-top:4px}
+.admission-search{margin-top:10px;max-width:360px;min-height:38px;border:1px solid #d8dee7;border-radius:8px;padding:8px 10px;font:inherit}
+html[data-theme="dark"] .admission-autofill-summary{background:#1d382c;border-color:#416d59;color:#d5f0e2}
+html[data-theme="dark"] .admission-autofill-summary small{color:#a8cdb9}
+html[data-theme="dark"] .admission-autofill-warning{background:#3a3020;border-color:#715b32;color:#f3d9a6}
+html[data-theme="dark"] .admission-search{background:#111a22;color:var(--amaze-text);border-color:#465564;color-scheme:dark}
