@@ -32,7 +32,7 @@ export default function AppHeader({ supabase, session, role, activeView, onNavig
     ? [{ id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard }, { id: 'admin', label: 'Admin', icon: ShieldCheck }, { id: 'accounts', label: 'Accounts', icon: Wallet }]
     : role === 'accounts'
       ? [{ id: 'accounts', label: 'Accounts', icon: Wallet }, { id: 'attendance', label: 'My Attendance & Leave', icon: Users }]
-      : [{ id: 'dashboard', label: 'My workspace', icon: LayoutDashboard }];
+      : [{ id: 'dashboard', label: 'My workspace', icon: LayoutDashboard }, { id: 'attendance', label: 'Attendance & Leave', icon: Users }];
 
   return <>
     <header className="amaze-topbar">
