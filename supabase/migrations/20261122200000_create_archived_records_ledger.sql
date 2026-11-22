@@ -77,7 +77,8 @@ begin
      or (auth.jwt() -> 'app_metadata' ->> 'role') is distinct from 'admin' then
     raise exception 'Admin access required' using errcode = '42501';
   end if;
-  if p_source_table not in ('students','courses','student_attendance','leave_requests','attendance') then
+  if p_source_table is null or p_source_record_id is null
+     or p_source_table not in ('students','courses','student_attendance','leave_requests','attendance') then
     raise exception 'This record type cannot be archived. Use its correction or reversal workflow.';
   end if;
   if nullif(btrim(coalesce(p_archive_reason,'')), '') is null then
