@@ -247,7 +247,7 @@ function App() {
     if(!auditStudentAttendanceReport())return;
     const rows=getFilteredStudentAttendance(), detail=attendanceReportRows(rows), summary=attendanceReportSummary(rows,attendanceFromDate,attendanceToDate);
     const workbook=XLSX.utils.book_new();
-    const summarySheet=XLSX.utils.aoa_to_sheet([['AMAZE CODING SOLUTIONS','STUDENT ATTENDANCE REPORT'],['Generated at',time(new Date())],...Object.entries(summary),[],['Applied student filter',attendanceStudentFilter?(studentRows.find(student=>student.id===attendanceStudentFilter)?.full_name||attendanceStudentFilter):'All students'],['Applied status filter',attendanceStatusFilter||'All statuses'],['Source','Existing Supabase student_attendance records; read-only export'],['Note','Includes records currently loaded in the dashboard (maximum 1,000 per query).']]);
+    const summarySheet=XLSX.utils.aoa_to_sheet([['AMAZE CODING SOLUTIONS','STUDENT ATTENDANCE REPORT'],['Generated at',time(new Date())],...Object.entries(summary),[],['Applied student filter',attendanceStudentFilter?(studentRows.find(student=>student.id===attendanceStudentFilter)?.full_name||attendanceStudentFilter):'All students'],['Applied status filter',attendanceStatusFilter||'All statuses'],['Source','Existing Supabase student_attendance records; read-only export'],['Note','Includes all records loaded for the selected date range; records are fetched in pages.']]);
     summarySheet['!cols']=[{wch:30},{wch:58}];XLSX.utils.book_append_sheet(workbook,summarySheet,'Summary');
     const detailSheet=XLSX.utils.json_to_sheet(detail);detailSheet['!cols']=[{wch:14},{wch:18},{wch:28},{wch:18},{wch:24},{wch:24},{wch:42}];XLSX.utils.book_append_sheet(workbook,detailSheet,'Attendance Records');
     const registerSheet=XLSX.utils.json_to_sheet(studentRows.map(student=>({'Student Code':student.student_code||'','Student Name':student.full_name||'',Phone:student.phone||'',Email:student.email||'','Attendance Records in Report':rows.filter(item=>item.student_id===student.id).length})));registerSheet['!cols']=[{wch:18},{wch:28},{wch:18},{wch:32},{wch:28}];XLSX.utils.book_append_sheet(workbook,registerSheet,'Student Register');
@@ -295,11 +295,26 @@ function App() {
       .select('id,student_id,attendance_date,check_in,check_out,attendance_status,remarks,students(full_name,student_code)');
     if (fromDate) attendanceQuery = attendanceQuery.gte('attendance_date', fromDate);
     if (toDate) attendanceQuery = attendanceQuery.lte('attendance_date', toDate);
-    const { data, error: loadError } = await attendanceQuery
-      .order('attendance_date', { ascending: false }).limit(1000);
+
+    // Fetch in stable 1,000-row pages so "all historical" is not silently capped.
+    const pageSize = 1000;
+    const allAttendanceRows = [];
+    let loadError = null;
+    for (let offset = 0; ; offset += pageSize) {
+      const { data, error: pageError } = await attendanceQuery
+        .order('attendance_date', { ascending: false })
+        .order('id', { ascending: true })
+        .range(offset, offset + pageSize - 1);
+      if (pageError) { loadError = pageError; break; }
+      allAttendanceRows.push(...(data ?? []));
+      if (!data || data.length < pageSize) break;
+    }
     setBusy(false);
     if (loadError) setError(loadError.message);
-    else { setStudentAttendanceRows(data ?? []); setNotice(`Attendance records loaded for ${fromDate} to ${toDate}.`); }
+    else {
+      setStudentAttendanceRows(allAttendanceRows);
+      setNotice(`Attendance records loaded: ${allAttendanceRows.length} records from ${fromDate || 'all history'} to ${toDate || 'present'}.`);
+    }
   }
 
   async function saveStudentAttendance(event) {
