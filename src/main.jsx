@@ -159,8 +159,8 @@ function App() {
     check_in: '', check_out: '', remarks: '',
   }));
   const [editingStudentAttendanceId, setEditingStudentAttendanceId] = useState('');
-  const [attendanceFromDate, setAttendanceFromDate] = useState(() => { const date = new Date(); date.setDate(date.getDate() - 30); return date.toISOString().slice(0, 10); });
-  const [attendanceToDate, setAttendanceToDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [attendanceFromDate, setAttendanceFromDate] = useState(() => indiaDate(new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)));
+  const [attendanceToDate, setAttendanceToDate] = useState(() => indiaDate());
   const [attendanceStudentFilter, setAttendanceStudentFilter] = useState('');
   const [attendanceStatusFilter, setAttendanceStatusFilter] = useState('');
   const [studentForm, setStudentForm] = useState({ student_code: '', full_name: '', phone: '', email: '' });
@@ -649,7 +649,7 @@ function App() {
 
   const ownActiveRow = rows.find((row) => row.user_id === session?.user?.id && !row.clock_out) ?? null;
   const ownActive = Boolean(ownActiveRow);
-  const todaysCount = useMemo(() => rows.filter((row) => new Date(row.clock_in).toDateString() === now.toDateString()).length, [rows, now]);
+  const todaysCount = useMemo(() => rows.filter((row) => indiaDate(new Date(row.clock_in)) === indiaDate(now)).length, [rows, now]);
 
   function exportCsv() {
     const csv = [
@@ -851,7 +851,7 @@ function App() {
           </tr>)}
         </tbody></table></div>
       </section>
-      <section className="table-card attendance-table-card"><div className="table-heading"><div><h2>{isAdmin ? 'Recent team activity' : 'Recent shifts'}</h2><p>{isAdmin ? 'Latest clock-ins from your team' : 'Your latest clock-in and clock-out times'}</p></div><span className="record-count">{rows.length} records</span></div><div className="attendance-table-scroll" role="region" aria-label="Recent team activity; scroll horizontally from the Date column"><table className={`attendance-records ${isAdmin ? 'is-admin' : 'is-staff'}`}><thead><tr>{isAdmin && <><th className="staff-col">STAFF MEMBER</th><th>ROLE</th></>}<th className="date-col">DATE</th><th>CLOCK IN</th><th>CLOCK OUT</th><th>TOTAL ATTENDANCE</th><th>NET WORKING HOURS</th><th>STATUS</th></tr></thead><tbody>{rows.length === 0 ? <tr><td className="empty" colSpan={isAdmin ? 8 : 6}>No attendance records yet.</td></tr> : rows.map((row) => <tr key={row.id}>{isAdmin && <><td className="staff-col"><span className="person"><span className="avatar tiny">{(row.staff_name || '?')[0].toUpperCase()}</span>{row.staff_name}</span></td><td><span className="role-pill">{row.user_id === session.user.id ? 'Admin' : 'Staff'}</span></td></>}<td className="date-col">{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(row.clock_in))}</td><td>{timeOnly(new Date(row.clock_in))}</td><td>{row.clock_out ? timeOnly(new Date(row.clock_out)) : '—'}</td><td>{durationLabel(Math.max(0, (row.clock_out ? new Date(row.clock_out).getTime() : now.getTime()) - new Date(row.clock_in).getTime()))}</td><td className="hours-cell">{durationLabel(workedMilliseconds(row, now))}</td><td><span className={`row-status ${row.clock_out ? 'complete' : 'working'}`}><span />{row.clock_out ? 'Complete' : 'Working'}</span></td></tr>)}</tbody></table></div></section>
+      <section className="table-card attendance-table-card"><div className="table-heading"><div><h2>{isAdmin ? 'Recent team activity' : 'Recent shifts'}</h2><p>{isAdmin ? 'Latest clock-ins from your team' : 'Your latest clock-in and clock-out times'}</p></div><span className="record-count">{rows.length} records</span></div><div className="attendance-table-scroll" role="region" aria-label="Recent team activity; scroll horizontally from the Date column"><table className={`attendance-records ${isAdmin ? 'is-admin' : 'is-staff'}`}><thead><tr>{isAdmin && <><th className="staff-col">STAFF MEMBER</th><th>ROLE</th></>}<th className="date-col">DATE</th><th>CLOCK IN</th><th>CLOCK OUT</th><th>TOTAL ATTENDANCE</th><th>NET WORKING HOURS</th><th>STATUS</th></tr></thead><tbody>{rows.length === 0 ? <tr><td className="empty" colSpan={isAdmin ? 8 : 6}>No attendance records yet.</td></tr> : rows.map((row) => <tr key={row.id}>{isAdmin && <><td className="staff-col"><span className="person"><span className="avatar tiny">{(row.staff_name || '?')[0].toUpperCase()}</span>{row.staff_name}</span></td><td><span className="role-pill">{row.user_id === session.user.id ? 'Admin' : 'Staff'}</span></td></>}<td className="date-col">{new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' }).format(new Date(row.clock_in))}</td><td>{timeOnly(new Date(row.clock_in))}</td><td>{row.clock_out ? timeOnly(new Date(row.clock_out)) : '—'}</td><td>{durationLabel(Math.max(0, (row.clock_out ? new Date(row.clock_out).getTime() : now.getTime()) - new Date(row.clock_in).getTime()))}</td><td className="hours-cell">{durationLabel(workedMilliseconds(row, now))}</td><td><span className={`row-status ${row.clock_out ? 'complete' : 'working'}`}><span />{row.clock_out ? 'Complete' : 'Working'}</span></td></tr>)}</tbody></table></div></section>
       <p className="privacy-note">Times are saved in your team attendance log.</p>
       </>}
       </>}
