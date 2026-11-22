@@ -6,6 +6,7 @@ import { ArrowDownToLine, CalendarDays, CalendarCheck, Check, Clock3, Graduation
 import './style.css';
 import AdmissionModule from './AdmissionModule.jsx';
 import AccountsModule from './AccountsModule.jsx';
+import ArchiveModule from './ArchiveModule.jsx';
 import NotificationCenter from './NotificationCenter.jsx';
 import AppHeader from './AppHeader.jsx';
 
@@ -408,7 +409,7 @@ function App() {
       navigateTo('accounts');
       return;
     }
-    if (isAdmin && ['dashboard','admin','accounts','attendance','staff','student-management','student-attendance','admission'].includes(destination)) navigateTo(destination);
+    if (isAdmin && ['dashboard','admin','accounts','attendance','staff','student-management','student-attendance','admission','archive'].includes(destination)) navigateTo(destination);
     else if (isStaff && ['dashboard','attendance','admission'].includes(destination)) navigateTo(destination);
     else if (isAccounts && destination === 'attendance') navigateTo('attendance');
     else if (isAccounts && destination === 'accounts') navigateTo('accounts');
@@ -606,13 +607,14 @@ function App() {
       {isAccounts && activeView === 'accounts' && <AccountsModule supabase={supabase} session={session} onBack={signOut} onBackLabel="Sign out" initialTab={accountsInitialTab} onNotificationNavigate={handleNotificationNavigate} sharedHeader />}
       {!(isAccounts && activeView === 'accounts') && <>
       {showPasswordPanel && <section className="table-card dashboard-role-panel password-change-panel"><div className="table-heading"><div><h2>Change your password</h2><p>Set a new password for your current login. Minimum 12 characters.</p></div><button type="button" className="secondary" onClick={() => setShowPasswordPanel(false)}>Close</button></div><form className="staff-create-form" onSubmit={changeOwnPassword}><label>New password<input type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={newPassword} onChange={e=>setNewPassword(e.target.value)} /></label><label>Confirm new password<input type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={confirmNewPassword} onChange={e=>setConfirmNewPassword(e.target.value)} /></label><button className="primary" disabled={busy}>{busy ? 'Updating…' : 'Update password'}</button></form></section>}
-      {isAdmin && activeView === 'admin' ? <>
+      {isAdmin && activeView === 'archive' ? <ArchiveModule supabase={supabase} session={session} onBack={() => navigateTo('admin')} /> : isAdmin && activeView === 'admin' ? <>
         <div className="page-heading"><div><p className="eyebrow">ADMIN CONTROL CENTRE</p><h1>Admin Dashboard</h1><p className="subhead">Manage staff, attendance and institute operations from one place.</p></div><button className="secondary" onClick={() => navigateTo('dashboard')}>Back to all dashboards</button></div>
         <div className="admin-dashboard-grid">
           <button type="button" className="admin-dashboard-card" onClick={() => navigateTo('staff')}><span className="dashboard-card-icon"><UsersRound size={22} /></span><span className="dashboard-card-title">Staff Management</span><span className="dashboard-card-description">Add staff accounts and manage staff access.</span><span className="dashboard-card-link">Open Staff Management →</span></button>
           <button type="button" className="admin-dashboard-card" onClick={() => navigateTo('attendance')}><span className="dashboard-card-icon"><CalendarCheck size={22} /></span><span className="dashboard-card-title">Staff Attendance</span><span className="dashboard-card-description">Monitor staff clock-ins, clock-outs, working hours and leave.</span><span className="dashboard-card-link">Open Staff Attendance →</span></button>
           <button type="button" className="admin-dashboard-card" onClick={() => navigateTo('student-management')}><span className="dashboard-card-icon"><GraduationCap size={22} /></span><span className="dashboard-card-title">Student Management</span><span className="dashboard-card-description">Register students and manage student profiles.</span><span className="dashboard-card-link">Open Student Management →</span></button>
           <button type="button" className="admin-dashboard-card" onClick={() => navigateTo('student-attendance')}><span className="dashboard-card-icon"><CalendarDays size={22} /></span><span className="dashboard-card-title">Student Attendance</span><span className="admin-dashboard-card-description">Mark and review student attendance records.</span><span className="dashboard-card-link">Open Student Attendance →</span></button>
+          <button type="button" className="admin-dashboard-card" onClick={() => navigateTo('archive')}><span className="dashboard-card-icon"><X size={22} /></span><span className="dashboard-card-title">Archive &amp; Recovery</span><span className="dashboard-card-description">Archive unused records and restore them when required.</span><span className="dashboard-card-link">Open Archive &amp; Recovery →</span></button>
           <button type="button" className="admin-dashboard-card" onClick={() => navigateTo('admission')}><span className="dashboard-card-icon"><GraduationCap size={22} /></span><span className="dashboard-card-title">Course and Admission Management</span><span className="dashboard-card-description">Manage courses, student admissions and admission history.</span><span className="dashboard-card-link">Open Courses and Admissions →</span></button>
           <button type="button" className="admin-dashboard-card" onClick={() => navigateTo('admission')}><span className="dashboard-card-icon"><Wallet size={22} /></span><span className="dashboard-card-title">Fees, Payments and Reports</span><span className="dashboard-card-description">Review fee schedules, receipts, allocations and available exports.</span><span className="dashboard-card-link">Open Fees and Payments →</span></button>
         </div>
