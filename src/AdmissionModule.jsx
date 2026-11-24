@@ -135,6 +135,10 @@ export default function AdmissionModule({ supabase, session, onSignOut, onBackTo
     e.preventDefault();
     if (!canManageAdmissions) return;
     const fee = Number(admissionForm.course_fee);
+    if (isStaff && selectedAdmissionCourse && fee < Number(selectedAdmissionCourse.list_fee || 0)) {
+      setError('Staff cannot apply a discount. Ask an Admin to approve and create the discounted admission.');
+      return;
+    }
     const rows = fee === 0 ? [] : schedule.map((x, i) => ({ installment_number: i + 1, amount_due: Number(x.amount_due), due_date: x.due_date, installment_label: x.installment_label || null }));
     const totalCents = rows.reduce((sum, row) => sum + Math.round(row.amount_due * 100), 0);
     if (!Number.isFinite(fee) || fee < 0 || (fee > 0 && (!rows.length || rows.some(row => !Number.isFinite(row.amount_due) || row.amount_due <= 0 || !row.due_date))) || totalCents !== Math.round(fee * 100)) {
