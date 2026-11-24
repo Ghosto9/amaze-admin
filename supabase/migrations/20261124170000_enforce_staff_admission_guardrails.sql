@@ -224,6 +224,10 @@ declare
   v_list_fee numeric(14,2);
 begin
   if v_role = 'staff' then
+    if new.course_id is distinct from old.course_id then
+      raise exception 'Only Admin can change the course on an existing admission';
+    end if;
+
     if new.status = 'cancelled' and old.status is distinct from 'cancelled' then
       raise exception 'Only Admin can cancel an admission';
     end if;
